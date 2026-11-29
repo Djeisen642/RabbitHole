@@ -83,4 +83,24 @@ describe('suggest', () => {
     expect(suggest('keyb', pool)).toEqual(['MechanicalKeyboards']);
     expect(suggest('oa', pool)).toEqual([]);
   });
+
+  it('matches typed words against the words of a name', () => {
+    expect(suggest('mech key')).toContain('MechanicalKeyboards');
+    expect(suggest('mechanical keyboards')).toContain('MechanicalKeyboards');
+    expect(suggest('eat cheap')).toContain('EatCheapAndHealthy');
+  });
+
+  it('forgives one typo from five letters, ranked last', () => {
+    const pool: PoolEntry[] = [
+      { name: 'MechanicalKeyboards', aliases: [], category: 'hobby' },
+      { name: 'keybaordist', aliases: [], category: 'hobby' },
+    ];
+    expect(suggest('keybaord', pool)).toEqual([
+      'keybaordist',
+      'MechanicalKeyboards',
+    ]);
+    expect(suggest('mech keybaord')).toContain('MechanicalKeyboards');
+    expect(suggest('coffe')).toContain('Coffee');
+    expect(suggest('kbd', pool)).toEqual([]);
+  });
 });

@@ -2,7 +2,7 @@
  * The hidden pool of possible answers: types and lookups. The entries live in
  * `pool-data.ts`. Guesses autocomplete against the pool and the daily picker
  * chooses from it, but it is never sent to the client as a list: the suggest
- * endpoint returns a handful of matches for a typed prefix.
+ * endpoint returns a handful of matches for what was typed.
  *
  * Every entry is a public, safe-for-work community with a distinctive voice.
  * No NSFW, politics, tragedy or drama subs. Names use the subreddit's own
@@ -10,6 +10,7 @@
  */
 import { normalizeSubreddit } from './game/rules';
 import { POOL_DATA } from './pool-data';
+import { searchQuery, startsLike, wordsMatch, wordsOf } from './search';
 
 export type PoolCategory =
   | 'animals'
@@ -70,10 +71,18 @@ export function findEntry(
 
 /**
  * Up to SUGGEST_LIMIT pool names matching typed text of at least
- * SUGGEST_MIN_CHARS characters. Prefix matches come first (own name, then
- * alias), then, from CONTAINS_MIN_CHARS characters, names that hold the text
- * anywhere (own name, then alias), each group alphabetically. Shorter input
- * returns nothing, so the pool can't be listed.
+ * SUGGEST_MIN_CHARS characters, best first, each tier alphabetically:
+ *
+ * 1. own name starts with it, then an alias does;
+ * 2. from CONTAINS_MIN_CHARS characters, own name holds it anywhere, then an
+ *    alias does;
+ * 3. each typed word starts a word of the name or an alias, in order
+ *    ("mech key" finds MechanicalKeyboards);
+ * 4. the same, allowing one typo in any typed word of TYPO_MIN_CHARS letters
+ *    or more ("keybaord").
+ *
+ * Shorter input returns nothing, and the limit keeps the pool from being
+ * listed.
  */
 export function suggest(
   input: string,
@@ -81,17 +90,29 @@ export function suggest(
 ): string[] {
   const query = normalizeSubreddit(input);
   if (query.length < SUGGEST_MIN_CHARS) return [];
-  const anywhere = query.length >= CONTAINS_MIN_CHARS;
-  // 0: name starts with, 1: alias starts with, 2: name contains, 3: alias contains.
-  const groups: string[][] = [[], [], [], []];
-  for (const entry of pool) {
+  const wide = query.length >= CONTAINS_MIN_CHARS;
+  const typed = searchQuery(input).split(' ');
+  const groups: string[][] = [[], [], [], [], [], []];
+  const tierOf = (entry: PoolEntry): number => {
     const name = normalizeSubreddit(entry.name);
     const all = spellings(entry);
-    if (name.startsWith(query)) groups[0]?.push(entry.name);
-    else if (all.some((s) => s.startsWith(query))) groups[1]?.push(entry.name);
-    else if (anywhere && name.includes(query)) groups[2]?.push(entry.name);
-    else if (anywhere && all.some((s) => s.includes(query)))
-      groups[3]?.push(entry.name);
+    if (name.startsWith(query)) return 0;
+    if (all.some((s) => s.startsWith(query))) return 1;
+    if (!wide) return -1;
+    if (name.includes(query)) return 2;
+    if (all.some((s) => s.includes(query))) return 3;
+    const split = [entry.name, ...entry.aliases].map(wordsOf);
+    if (split.some((w) => wordsMatch(typed, w, false))) return 4;
+    if (
+      all.some((s) => startsLike(query, s, true)) ||
+      split.some((w) => wordsMatch(typed, w, true))
+    )
+      return 5;
+    return -1;
+  };
+  for (const entry of pool) {
+    const tier = tierOf(entry);
+    if (tier >= 0) groups[tier]?.push(entry.name);
   }
   const alpha = (a: string, b: string): number =>
     a.toLowerCase().localeCompare(b.toLowerCase());
