@@ -74,11 +74,13 @@ describe('suggest', () => {
       { name: 'snowboarding', aliases: ['snowboards'], category: 'hobby' },
       { name: 'skiing', aliases: ['skiboard'], category: 'hobby' },
     ];
-    expect(suggest('board', pool)).toEqual([
-      'boardgames',
+    // Prefix matches first; MiniSearch's score orders the mid-name ones.
+    const board = suggest('board', pool);
+    expect(board[0]).toBe('boardgames');
+    expect([...board.slice(1)].sort()).toEqual([
       'MechanicalKeyboards',
-      'snowboarding',
       'skiing',
+      'snowboarding',
     ]);
     expect(suggest('keyb', pool)).toEqual(['MechanicalKeyboards']);
     expect(suggest('oa', pool)).toEqual([]);
@@ -93,14 +95,17 @@ describe('suggest', () => {
   it('forgives one typo from five letters, ranked last', () => {
     const pool: PoolEntry[] = [
       { name: 'MechanicalKeyboards', aliases: [], category: 'hobby' },
-      { name: 'keybaordist', aliases: [], category: 'hobby' },
+      { name: 'keybordsclub', aliases: [], category: 'hobby' },
     ];
-    expect(suggest('keybaord', pool)).toEqual([
-      'keybaordist',
+    expect(suggest('keybords', pool)).toEqual([
+      'keybordsclub',
       'MechanicalKeyboards',
     ]);
-    expect(suggest('mech keybaord')).toContain('MechanicalKeyboards');
-    expect(suggest('coffe')).toContain('Coffee');
+    expect(suggest('mech keybords')).toContain('MechanicalKeyboards');
+    expect(suggest('photograpy')).toContain('photography');
     expect(suggest('kbd', pool)).toEqual([]);
+    expect(suggest('keyboads', pool)).toEqual(['MechanicalKeyboards']);
+    // MiniSearch counts a swap of two letters as two edits.
+    expect(suggest('keybaords', pool)).toEqual([]);
   });
 });

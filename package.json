@@ -30,6 +30,7 @@
     "@fontsource/gluten": "5.3.0",
     "@hono/node-server": "2.1.11",
     "hono": "4.13.21",
+    "minisearch": "7.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
