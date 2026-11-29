@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, SubmitEvent } from 'react';
 import { SKIP_GUESS, normalizeSubreddit } from '../../shared/game/rules';
+import { searchQuery } from '../../shared/search';
 import { fetchSuggestions } from '../lib/api';
 import { HintRow } from './HintRow';
 
@@ -24,27 +25,28 @@ export function GuessBox({
   onGuess: (name: string) => Promise<boolean>;
 }) {
   const [value, setValue] = useState('');
-  // Suggestions, remembered with the prefix they answer.
-  const [found, setFound] = useState<{ prefix: string; names: string[] }>({
-    prefix: '',
+  // Suggestions, remembered with the query they answer.
+  const [found, setFound] = useState<{ query: string; names: string[] }>({
+    query: '',
     names: [],
   });
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const prefix = normalizeSubreddit(value);
-  const options = found.prefix === prefix ? found.names : [];
+  // Word breaks are kept, so "mech key" can match MechanicalKeyboards.
+  const query = searchQuery(value);
+  const options = found.query === query ? found.names : [];
 
   useEffect(() => {
-    if (prefix.length < 2) return;
+    if (normalizeSubreddit(query).length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      fetchSuggestions(prefix, controller.signal)
+      fetchSuggestions(query, controller.signal)
         .then((names) => {
           const seen = new Set(guessed.map(normalizeSubreddit));
           setFound({
-            prefix,
+            query,
             names: names.filter((n) => !seen.has(normalizeSubreddit(n))),
           });
           setActive(-1);
@@ -57,7 +59,7 @@ export function GuessBox({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [prefix, guessed]);
+  }, [query, guessed]);
 
   async function submit(name: string): Promise<void> {
     const guess = name.trim();
