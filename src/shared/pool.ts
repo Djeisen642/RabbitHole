@@ -12,6 +12,7 @@ import { normalizeSubreddit } from './game/rules';
 import { POOL_DATA } from './pool-data';
 import MiniSearch from 'minisearch';
 import type { SearchOptions } from 'minisearch';
+import { CATEGORY_TOPICS, POOL_TOPICS } from './pool-topics';
 import { searchQuery, wordsOf } from './search';
 
 export type PoolCategory =
@@ -73,7 +74,7 @@ export function findEntry(
   );
 }
 
-type Indexed = { id: number; name: string; aliases: string };
+type Indexed = { id: number; name: string; aliases: string; topics: string };
 
 /** How each index field turns one squashed or spelled-out name into terms. */
 const FIELD_TERMS = {
@@ -100,25 +101,37 @@ const fieldsOf = (kind: Kind): string[] => [kind, `${kind}Alias`];
 /** A name hit outranks an alias hit in the same tier. */
 const boostName = (kind: Kind): Record<string, number> => ({ [kind]: 2 });
 
+/** Topic words for an entry: its category's, then its own. */
+export function topicsOf(entry: PoolEntry): readonly string[] {
+  return [
+    ...CATEGORY_TOPICS[entry.category],
+    ...(POOL_TOPICS[entry.name] ?? []),
+  ];
+}
+
 const indexes = new WeakMap<readonly PoolEntry[], MiniSearch<Indexed>>();
 
 function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
   const cached = indexes.get(pool);
   if (cached) return cached;
   const index = new MiniSearch<Indexed>({
-    fields: FIELDS,
+    fields: [...FIELDS, 'topics'],
     storeFields: ['name'],
     extractField: (doc, field) =>
       field === 'id'
         ? doc.id
-        : field.endsWith('Alias')
-          ? doc.aliases
-          : doc.name,
+        : field === 'topics'
+          ? doc.topics
+          : field.endsWith('Alias')
+            ? doc.aliases
+            : doc.name,
     tokenize: (text, field) =>
       text
         .split('\n')
         .filter((t) => t !== '')
-        .flatMap(FIELD_TERMS[kindOf(field ?? 'words')]),
+        .flatMap(
+          field === 'topics' ? wordsOf : FIELD_TERMS[kindOf(field ?? 'words')]
+        ),
     processTerm: (term) => term,
   });
   index.addAll(
@@ -126,6 +139,7 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
       id,
       name: entry.name,
       aliases: entry.aliases.join('\n'),
+      topics: topicsOf(entry).join('\n'),
     }))
   );
   indexes.set(pool, index);
@@ -141,7 +155,9 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
  * 1. the name or an alias starts with the text;
  * 2. each typed word starts a word of the name or an alias ("mech key");
  * 3. from CONTAINS_MIN_CHARS characters, the text appears anywhere;
- * 4. as 2, allowing one edit in typed words of TYPO_MIN_CHARS letters or
+ * 4. each typed word starts one of the entry's topic words ("bread" finds
+ *    Breadit, "food" finds food communities; see `pool-topics.ts`);
+ * 5. as 2, allowing one edit in typed words of TYPO_MIN_CHARS letters or
  *    more ("keybords").
  *
  * Shorter input returns nothing, and the limit keeps the pool from being
@@ -172,6 +188,7 @@ export function suggest(
     index.search(flat, whole('start')),
     index.search(words, byWords),
     flat.length >= CONTAINS_MIN_CHARS ? index.search(flat, whole('inner')) : [],
+    index.search(words, { ...byWords, fields: ['topics'], boost: {} }),
     index.search(words, {
       ...byWords,
       fuzzy: (term) => (term.length >= TYPO_MIN_CHARS ? 1 : false),

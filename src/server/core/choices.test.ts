@@ -31,14 +31,19 @@ describe('choiceOptions', () => {
   });
 
   it('tops up from other categories when the category is too small', () => {
-    const animals = POOL.filter((e) => e.category === 'animals');
-    expect(animals.length).toBeLessThan(10);
-    const answer = animals[0]?.name ?? '';
+    // The smallest category, which has fewer than ten subs.
+    const sizes = new Map<string, number>();
+    for (const e of POOL)
+      sizes.set(e.category, (sizes.get(e.category) ?? 0) + 1);
+    const [small] = [...sizes].sort((a, b) => a[1] - b[1])[0] ?? [''];
+    const subs = POOL.filter((e) => e.category === small);
+    expect(subs.length).toBeLessThan(10);
+    const answer = subs[0]?.name ?? '';
     const options = choiceOptions({ ...base, answer, count: 10 });
     expect(options).toHaveLength(10);
     expect(options).toContain(answer);
-    // Every other animals sub is offered before any other category.
-    for (const e of animals) expect(options).toContain(e.name);
+    // Every other sub in it is offered before any other category.
+    for (const e of subs) expect(options).toContain(e.name);
   });
 
   it('is the same every time for the same day and answer', () => {

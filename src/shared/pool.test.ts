@@ -9,11 +9,12 @@ import {
   suggest,
 } from './pool';
 import type { PoolEntry } from './pool';
+import { POOL_TOPICS } from './pool-topics';
 
 describe('POOL', () => {
-  it('has about 190 communities with unique names and spellings', () => {
-    expect(POOL.length).toBeGreaterThanOrEqual(150);
-    expect(POOL.length).toBeLessThanOrEqual(250);
+  it('has about 280 communities with unique names and spellings', () => {
+    expect(POOL.length).toBeGreaterThanOrEqual(250);
+    expect(POOL.length).toBeLessThanOrEqual(350);
     const seen = new Map<string, string>();
     for (const entry of POOL) {
       for (const s of [entry.name, ...entry.aliases].map(normalizeSubreddit)) {
@@ -23,6 +24,12 @@ describe('POOL', () => {
         seen.set(s, entry.name);
       }
     }
+  });
+
+  it('has topic words only for communities in the pool', () => {
+    const names = new Set(POOL.map((e) => e.name));
+    for (const name of Object.keys(POOL_TOPICS))
+      expect(names.has(name), `${name} is not in the pool`).toBe(true);
   });
 
   it('marks every country sub as news heavy, and only those', () => {
@@ -107,5 +114,22 @@ describe('suggest', () => {
     expect(suggest('keyboads', pool)).toEqual(['MechanicalKeyboards']);
     // MiniSearch counts a swap of two letters as two edits.
     expect(suggest('keybaords', pool)).toEqual([]);
+  });
+
+  it('finds communities by topic word, below name matches', () => {
+    expect(suggest('bread')[0]).toBe('Breadit');
+    expect(suggest('kimchi')).toEqual(['fermentation']);
+    expect(suggest('sanderson')).toEqual(['Cosmere']);
+    expect(suggest('ham radio')).toEqual(['amateurradio']);
+    // "chess" is a name, so it outranks subs whose topic is chess-like.
+    expect(suggest('chess')[0]).toBe('chess');
+    const food = suggest('food');
+    expect(food).toHaveLength(SUGGEST_LIMIT);
+    for (const name of food) expect(findEntry(name)?.category).toBe('food');
+  });
+
+  it('never counts a topic word as a guess', () => {
+    expect(findEntry('bread')).toBeUndefined();
+    expect(findEntry('kimchi')).toBeUndefined();
   });
 });
