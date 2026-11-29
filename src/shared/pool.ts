@@ -10,7 +10,9 @@
  */
 import { normalizeSubreddit } from './game/rules';
 import { POOL_DATA } from './pool-data';
-import { searchQuery, startsLike, wordsMatch, wordsOf } from './search';
+import MiniSearch from 'minisearch';
+import type { SearchOptions } from 'minisearch';
+import { searchQuery, wordsOf } from './search';
 
 export type PoolCategory =
   | 'animals'
@@ -50,6 +52,8 @@ export const SUGGEST_MIN_CHARS = 2;
 export const SUGGEST_LIMIT = 8;
 /** Shortest input that also matches mid-name, so two letters don't flood the list. */
 export const CONTAINS_MIN_CHARS = 3;
+/** Shortest typed word that may have one wrong, missing or extra letter. */
+export const TYPO_MIN_CHARS = 5;
 
 /** Every spelling of an entry, normalized. */
 function spellings(entry: PoolEntry): string[] {
@@ -69,17 +73,76 @@ export function findEntry(
   );
 }
 
+type Indexed = { id: number; name: string; aliases: string };
+
+/** How each index field turns one squashed or spelled-out name into terms. */
+const FIELD_TERMS = {
+  // The whole name, squashed: "mechanicalkeyboards".
+  start: (t: string) => [normalizeSubreddit(t)],
+  // Its words: "mechanical", "keyboards".
+  words: (t: string) => wordsOf(t),
+  // Every tail after the first letter, so a prefix search finds text
+  // anywhere: "echanicalkeyboards", ..., "boards", ...
+  inner: (t: string) => {
+    const flat = normalizeSubreddit(t);
+    return Array.from({ length: flat.length - 1 }, (_, i) => flat.slice(i + 1));
+  },
+} as const;
+type Kind = keyof typeof FIELD_TERMS;
+
+/** Each kind of field twice: once for the name, once for the aliases. */
+const FIELDS = (Object.keys(FIELD_TERMS) as Kind[]).flatMap((k) => [
+  k,
+  `${k}Alias`,
+]);
+const kindOf = (field: string): Kind => field.replace(/Alias$/, '') as Kind;
+const fieldsOf = (kind: Kind): string[] => [kind, `${kind}Alias`];
+/** A name hit outranks an alias hit in the same tier. */
+const boostName = (kind: Kind): Record<string, number> => ({ [kind]: 2 });
+
+const indexes = new WeakMap<readonly PoolEntry[], MiniSearch<Indexed>>();
+
+function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
+  const cached = indexes.get(pool);
+  if (cached) return cached;
+  const index = new MiniSearch<Indexed>({
+    fields: FIELDS,
+    storeFields: ['name'],
+    extractField: (doc, field) =>
+      field === 'id'
+        ? doc.id
+        : field.endsWith('Alias')
+          ? doc.aliases
+          : doc.name,
+    tokenize: (text, field) =>
+      text
+        .split('\n')
+        .filter((t) => t !== '')
+        .flatMap(FIELD_TERMS[kindOf(field ?? 'words')]),
+    processTerm: (term) => term,
+  });
+  index.addAll(
+    pool.map((entry, id) => ({
+      id,
+      name: entry.name,
+      aliases: entry.aliases.join('\n'),
+    }))
+  );
+  indexes.set(pool, index);
+  return index;
+}
+
 /**
- * Up to SUGGEST_LIMIT pool names matching typed text of at least
- * SUGGEST_MIN_CHARS characters, best first, each tier alphabetically:
+ * Up to SUGGEST_LIMIT pool names for typed text of at least
+ * SUGGEST_MIN_CHARS characters, found with MiniSearch. Results come in
+ * tiers, each ordered by MiniSearch's score (name hits boosted over alias
+ * hits):
  *
- * 1. own name starts with it, then an alias does;
- * 2. from CONTAINS_MIN_CHARS characters, own name holds it anywhere, then an
- *    alias does;
- * 3. each typed word starts a word of the name or an alias, in order
- *    ("mech key" finds MechanicalKeyboards);
- * 4. the same, allowing one typo in any typed word of TYPO_MIN_CHARS letters
- *    or more ("keybaord").
+ * 1. the name or an alias starts with the text;
+ * 2. each typed word starts a word of the name or an alias ("mech key");
+ * 3. from CONTAINS_MIN_CHARS characters, the text appears anywhere;
+ * 4. as 2, allowing one edit in typed words of TYPO_MIN_CHARS letters or
+ *    more ("keybords").
  *
  * Shorter input returns nothing, and the limit keeps the pool from being
  * listed.
@@ -88,33 +151,37 @@ export function suggest(
   input: string,
   pool: readonly PoolEntry[] = POOL
 ): string[] {
-  const query = normalizeSubreddit(input);
-  if (query.length < SUGGEST_MIN_CHARS) return [];
-  const wide = query.length >= CONTAINS_MIN_CHARS;
-  const typed = searchQuery(input).split(' ');
-  const groups: string[][] = [[], [], [], [], [], []];
-  const tierOf = (entry: PoolEntry): number => {
-    const name = normalizeSubreddit(entry.name);
-    const all = spellings(entry);
-    if (name.startsWith(query)) return 0;
-    if (all.some((s) => s.startsWith(query))) return 1;
-    if (!wide) return -1;
-    if (name.includes(query)) return 2;
-    if (all.some((s) => s.includes(query))) return 3;
-    const split = [entry.name, ...entry.aliases].map(wordsOf);
-    if (split.some((w) => wordsMatch(typed, w, false))) return 4;
-    if (
-      all.some((s) => startsLike(query, s, true)) ||
-      split.some((w) => wordsMatch(typed, w, true))
-    )
-      return 5;
-    return -1;
+  const flat = normalizeSubreddit(input);
+  if (flat.length < SUGGEST_MIN_CHARS) return [];
+  const index = indexFor(pool);
+  const whole = (kind: Kind): SearchOptions => ({
+    fields: fieldsOf(kind),
+    boost: boostName(kind),
+    prefix: true,
+    tokenize: (q) => [q],
+  });
+  const byWords: SearchOptions = {
+    fields: fieldsOf('words'),
+    boost: boostName('words'),
+    combineWith: 'AND',
+    prefix: true,
+    tokenize: (q) => q.split(' ').filter((w) => w !== ''),
   };
-  for (const entry of pool) {
-    const tier = tierOf(entry);
-    if (tier >= 0) groups[tier]?.push(entry.name);
+  const words = searchQuery(input);
+  const tiers = [
+    index.search(flat, whole('start')),
+    index.search(words, byWords),
+    flat.length >= CONTAINS_MIN_CHARS ? index.search(flat, whole('inner')) : [],
+    index.search(words, {
+      ...byWords,
+      fuzzy: (term) => (term.length >= TYPO_MIN_CHARS ? 1 : false),
+    }),
+  ];
+  const names: string[] = [];
+  for (const hit of tiers.flat()) {
+    const name = String(hit['name']);
+    if (!names.includes(name)) names.push(name);
+    if (names.length === SUGGEST_LIMIT) break;
   }
-  const alpha = (a: string, b: string): number =>
-    a.toLowerCase().localeCompare(b.toLowerCase());
-  return groups.flatMap((g) => g.sort(alpha)).slice(0, SUGGEST_LIMIT);
+  return names;
 }
