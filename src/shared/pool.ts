@@ -47,6 +47,8 @@ export const POOL: readonly PoolEntry[] = POOL_DATA;
 /** Shortest prefix the suggest endpoint answers, and how many it returns. */
 export const SUGGEST_MIN_CHARS = 2;
 export const SUGGEST_LIMIT = 8;
+/** Shortest input that also matches mid-name, so two letters don't flood the list. */
+export const CONTAINS_MIN_CHARS = 3;
 
 /** Every spelling of an entry, normalized. */
 function spellings(entry: PoolEntry): string[] {
@@ -67,29 +69,31 @@ export function findEntry(
 }
 
 /**
- * Up to SUGGEST_LIMIT pool names matching a typed prefix of at least
- * SUGGEST_MIN_CHARS characters. Names whose own name starts with the prefix
- * come first, then names with a matching alias, each alphabetically. Shorter
- * input returns nothing, so the pool can't be listed.
+ * Up to SUGGEST_LIMIT pool names matching typed text of at least
+ * SUGGEST_MIN_CHARS characters. Prefix matches come first (own name, then
+ * alias), then, from CONTAINS_MIN_CHARS characters, names that hold the text
+ * anywhere (own name, then alias), each group alphabetically. Shorter input
+ * returns nothing, so the pool can't be listed.
  */
 export function suggest(
   input: string,
   pool: readonly PoolEntry[] = POOL
 ): string[] {
-  const prefix = normalizeSubreddit(input);
-  if (prefix.length < SUGGEST_MIN_CHARS) return [];
-  const byName: string[] = [];
-  const byAlias: string[] = [];
+  const query = normalizeSubreddit(input);
+  if (query.length < SUGGEST_MIN_CHARS) return [];
+  const anywhere = query.length >= CONTAINS_MIN_CHARS;
+  // 0: name starts with, 1: alias starts with, 2: name contains, 3: alias contains.
+  const groups: string[][] = [[], [], [], []];
   for (const entry of pool) {
-    if (normalizeSubreddit(entry.name).startsWith(prefix))
-      byName.push(entry.name);
-    else if (spellings(entry).some((s) => s.startsWith(prefix)))
-      byAlias.push(entry.name);
+    const name = normalizeSubreddit(entry.name);
+    const all = spellings(entry);
+    if (name.startsWith(query)) groups[0]?.push(entry.name);
+    else if (all.some((s) => s.startsWith(query))) groups[1]?.push(entry.name);
+    else if (anywhere && name.includes(query)) groups[2]?.push(entry.name);
+    else if (anywhere && all.some((s) => s.includes(query)))
+      groups[3]?.push(entry.name);
   }
   const alpha = (a: string, b: string): number =>
     a.toLowerCase().localeCompare(b.toLowerCase());
-  return [...byName.sort(alpha), ...byAlias.sort(alpha)].slice(
-    0,
-    SUGGEST_LIMIT
-  );
+  return groups.flatMap((g) => g.sort(alpha)).slice(0, SUGGEST_LIMIT);
 }

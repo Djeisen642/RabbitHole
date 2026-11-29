@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeSubreddit } from './game/rules';
 import {
   POOL,
+  CONTAINS_MIN_CHARS,
   SUGGEST_LIMIT,
   SUGGEST_MIN_CHARS,
   findEntry,
@@ -63,5 +64,23 @@ describe('suggest', () => {
     expect(names[0]).toBe('Breadit');
     expect(suggest('canadi')).toEqual(['canada']);
     expect(suggest('r/mech')).toContain('MechanicalKeyboards');
+  });
+
+  it('matches mid-name from three characters, after prefix matches', () => {
+    expect(CONTAINS_MIN_CHARS).toBe(3);
+    const pool: PoolEntry[] = [
+      { name: 'MechanicalKeyboards', aliases: [], category: 'hobby' },
+      { name: 'boardgames', aliases: [], category: 'hobby' },
+      { name: 'snowboarding', aliases: ['snowboards'], category: 'hobby' },
+      { name: 'skiing', aliases: ['skiboard'], category: 'hobby' },
+    ];
+    expect(suggest('board', pool)).toEqual([
+      'boardgames',
+      'MechanicalKeyboards',
+      'snowboarding',
+      'skiing',
+    ]);
+    expect(suggest('keyb', pool)).toEqual(['MechanicalKeyboards']);
+    expect(suggest('oa', pool)).toEqual([]);
   });
 });
