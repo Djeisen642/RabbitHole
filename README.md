@@ -7,7 +7,7 @@ Built on Reddit's Developer Platform (Devvit Web) for the Reddit Game of the Day
 ## How to play
 
 1. Open today's r/abbit_hole post. You see one real Reddit text post (its title, and its body when it has one) with the subreddit hidden.
-2. Type a guess. Matching communities are suggested as you type, but the full list of possible answers stays hidden. `r/`, capitals and spaces don't matter.
+2. Type a guess, by name or by topic ("bread" finds r/Breadit). Matching communities are suggested as you type, but the full list of possible answers stays hidden. `r/`, capitals and spaces don't matter.
 3. Every wrong guess reveals a clue, each one more obvious than the last:
    1. A top comment from the original thread
    2. How the community describes itself (its sidebar, with the name hidden)
