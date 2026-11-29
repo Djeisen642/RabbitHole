@@ -1,17 +1,21 @@
 /**
  * The hidden pool of possible answers: types and lookups. The entries live in
- * `pool-data.ts`. Guesses autocomplete against the pool and the daily picker
- * chooses from it, but it is never sent to the client as a list: the suggest
- * endpoint returns a handful of matches for what was typed.
+ * `pool-data.ts`. The daily picker chooses from it. Guesses autocomplete
+ * against it plus the guess-only list (`guess-only-data.ts`), but neither is
+ * ever sent to the client as a list: the suggest endpoint returns a handful
+ * of matches for what was typed.
  *
- * Every entry is a public, safe-for-work community with a distinctive voice.
- * No NSFW, politics, tragedy or drama subs. Names use the subreddit's own
- * casing.
+ * Every answer-pool entry is a public, safe-for-work community with a
+ * distinctive voice. No NSFW, politics, tragedy or drama subs. Guess-only
+ * entries are safe for work but never shown, so they may be news or drama
+ * subs. Names use the subreddit's own casing.
  */
 import { normalizeSubreddit } from './game/rules';
 import { POOL_DATA } from './pool-data';
+import { GUESS_ONLY_DATA } from './guess-only-data';
 import MiniSearch from 'minisearch';
 import type { SearchOptions } from 'minisearch';
+import { CATEGORY_TOPICS, POOL_TOPICS } from './pool-topics';
 import { searchQuery, wordsOf } from './search';
 
 export type PoolCategory =
@@ -26,10 +30,13 @@ export type PoolCategory =
   | 'humor'
   | 'learning'
   | 'life'
+  | 'media'
   | 'nature'
+  | 'news'
   | 'outdoors'
   | 'places'
   | 'science'
+  | 'sports'
   | 'tech'
   | 'work';
 
@@ -46,6 +53,13 @@ export type PoolEntry = {
 };
 
 export const POOL: readonly PoolEntry[] = POOL_DATA;
+
+/**
+ * Everything a player can guess: the answer pool, then communities that are
+ * never the answer (see `guess-only-data.ts`). Suggestions and guesses use
+ * this; the picker and the final options use only POOL.
+ */
+export const GUESSABLE: readonly PoolEntry[] = [...POOL, ...GUESS_ONLY_DATA];
 
 /** Shortest prefix the suggest endpoint answers, and how many it returns. */
 export const SUGGEST_MIN_CHARS = 2;
@@ -73,7 +87,7 @@ export function findEntry(
   );
 }
 
-type Indexed = { id: number; name: string; aliases: string };
+type Indexed = { id: number; name: string; aliases: string; topics: string };
 
 /** How each index field turns one squashed or spelled-out name into terms. */
 const FIELD_TERMS = {
@@ -100,25 +114,62 @@ const fieldsOf = (kind: Kind): string[] => [kind, `${kind}Alias`];
 /** A name hit outranks an alias hit in the same tier. */
 const boostName = (kind: Kind): Record<string, number> => ({ [kind]: 2 });
 
+/** A word, plus the word without a plural, -ing or -er ending. */
+function forms(word: string): string[] {
+  const out = [word];
+  for (const ending of ['s', 'es', 'ing', 'ers', 'er'])
+    if (word.endsWith(ending) && word.length - ending.length >= 3)
+      out.push(word.slice(0, -ending.length));
+  return out;
+}
+
+/**
+ * Whether a topic only repeats the entry's name or an alias: each of its
+ * words, or that word without a plural, -ing or -er ending, already appears
+ * in a spelling. "keyboards" restates MechanicalKeyboards and "runners"
+ * restates running, but "ham radio" adds "ham" to amateurradio.
+ */
+export function restatesName(topic: string, entry: PoolEntry): boolean {
+  const spelled = spellings(entry);
+  return wordsOf(topic).every((word) =>
+    forms(word).some((form) => spelled.some((s) => s.includes(form)))
+  );
+}
+
+/**
+ * Topic words for an entry: its category's, then its own, leaving out any
+ * that only repeat its name (r/books gets "reading", not "books").
+ */
+export function topicsOf(entry: PoolEntry): readonly string[] {
+  return [
+    ...CATEGORY_TOPICS[entry.category],
+    ...(POOL_TOPICS[entry.name] ?? []),
+  ].filter((topic) => !restatesName(topic, entry));
+}
+
 const indexes = new WeakMap<readonly PoolEntry[], MiniSearch<Indexed>>();
 
 function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
   const cached = indexes.get(pool);
   if (cached) return cached;
   const index = new MiniSearch<Indexed>({
-    fields: FIELDS,
+    fields: [...FIELDS, 'topics'],
     storeFields: ['name'],
     extractField: (doc, field) =>
       field === 'id'
         ? doc.id
-        : field.endsWith('Alias')
-          ? doc.aliases
-          : doc.name,
+        : field === 'topics'
+          ? doc.topics
+          : field.endsWith('Alias')
+            ? doc.aliases
+            : doc.name,
     tokenize: (text, field) =>
       text
         .split('\n')
         .filter((t) => t !== '')
-        .flatMap(FIELD_TERMS[kindOf(field ?? 'words')]),
+        .flatMap(
+          field === 'topics' ? wordsOf : FIELD_TERMS[kindOf(field ?? 'words')]
+        ),
     processTerm: (term) => term,
   });
   index.addAll(
@@ -126,6 +177,7 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
       id,
       name: entry.name,
       aliases: entry.aliases.join('\n'),
+      topics: topicsOf(entry).join('\n'),
     }))
   );
   indexes.set(pool, index);
@@ -141,7 +193,9 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
  * 1. the name or an alias starts with the text;
  * 2. each typed word starts a word of the name or an alias ("mech key");
  * 3. from CONTAINS_MIN_CHARS characters, the text appears anywhere;
- * 4. as 2, allowing one edit in typed words of TYPO_MIN_CHARS letters or
+ * 4. each typed word starts one of the entry's topic words ("bread" finds
+ *    Breadit, "food" finds food communities; see `pool-topics.ts`);
+ * 5. as 2, allowing one edit in typed words of TYPO_MIN_CHARS letters or
  *    more ("keybords").
  *
  * Shorter input returns nothing, and the limit keeps the pool from being
@@ -149,7 +203,7 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
  */
 export function suggest(
   input: string,
-  pool: readonly PoolEntry[] = POOL
+  pool: readonly PoolEntry[] = GUESSABLE
 ): string[] {
   const flat = normalizeSubreddit(input);
   if (flat.length < SUGGEST_MIN_CHARS) return [];
@@ -172,6 +226,7 @@ export function suggest(
     index.search(flat, whole('start')),
     index.search(words, byWords),
     flat.length >= CONTAINS_MIN_CHARS ? index.search(flat, whole('inner')) : [],
+    index.search(words, { ...byWords, fields: ['topics'], boost: {} }),
     index.search(words, {
       ...byWords,
       fuzzy: (term) => (term.length >= TYPO_MIN_CHARS ? 1 : false),
