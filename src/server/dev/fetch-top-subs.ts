@@ -1,22 +1,48 @@
 /**
  * Builds `src/shared/top-subs-data.ts`, the extra communities players can
  * guess (never answers), from Reddit's own popular-communities listing.
- * Run on your own machine with `npm run pool:top`; it is never part of the
- * app. Reddit rate-limits logged-out reads, so it waits between pages and
- * takes a few minutes.
+ * Never part of the app.
  *
- * Keeps public, non-NSFW, non-quarantined communities, then the TOP_COUNT
- * with the most members. The listing is ordered by activity, so it reads
- * PAGES pages (more than TOP_COUNT communities) before sorting by members.
+ * Reddit refuses logged-out scripts (403), so the listing is saved from a
+ * browser that is logged in to Reddit, then turned into the data file here:
+ *
+ * 1. Open https://www.reddit.com while logged in, open the browser's
+ *    developer console, and paste the snippet that
+ *    `npm run pool:top -- --snippet` prints. It reads the listing page by
+ *    page (about two minutes) and downloads `popular-subs.json`.
+ * 2. Run `npm run pool:top -- ~/Downloads/popular-subs.json`.
+ *
+ * Keeps public, non-NSFW, non-quarantined communities with plain names,
+ * then the TOP_COUNT with the most members. The listing is ordered by
+ * activity, so the snippet reads PAGES pages (more than TOP_COUNT
+ * communities) before this sorts by members.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const TOP_COUNT = 2000;
 const PAGES = 40;
-const PAGE_SIZE = 100;
-const WAIT_MS = 7000;
 const OUT = 'src/shared/top-subs-data.ts';
-const USER_AGENT = 'node:rabbit-hole-guess-list:1.0 (one-off list build)';
+
+/** Runs in the browser console on reddit.com; same-origin, so logged in. */
+const SNIPPET = `(async () => {
+  const subs = [];
+  let after = null;
+  for (let page = 1; page <= ${PAGES}; page++) {
+    const res = await fetch('/subreddits/popular.json?limit=100&raw_json=1' + (after ? '&after=' + after : ''));
+    if (!res.ok) { console.log('Stopped: Reddit answered ' + res.status); break; }
+    const { data } = await res.json();
+    for (const { data: s } of data.children)
+      subs.push({ display_name: s.display_name, subscribers: s.subscribers, over18: s.over18, quarantine: s.quarantine, subreddit_type: s.subreddit_type });
+    console.log('Page ' + page + ': ' + subs.length + ' communities');
+    after = data.after;
+    if (!after) break;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(subs)], { type: 'application/json' }));
+  link.download = 'popular-subs.json';
+  link.click();
+})();`;
 
 type Listed = {
   display_name: string;
@@ -25,56 +51,31 @@ type Listed = {
   quarantine?: boolean;
   subreddit_type: string;
 };
-type Page = {
-  data: { after: string | null; children: { data: Listed }[] };
-};
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
-async function fetchPage(after: string | null): Promise<Page> {
-  const url = new URL('https://www.reddit.com/subreddits/popular.json');
-  url.searchParams.set('limit', String(PAGE_SIZE));
-  url.searchParams.set('raw_json', '1');
-  if (after) url.searchParams.set('after', after);
-  for (let attempt = 1; ; attempt++) {
-    const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-    if (res.ok) return (await res.json()) as Page;
-    if (attempt >= 4 || (res.status !== 429 && res.status < 500))
-      throw new Error(`Reddit answered ${res.status} for ${url.toString()}`);
-    console.log(`Got ${res.status}, waiting before retry ${attempt}…`);
-    await sleep(WAIT_MS * 4 * attempt);
-  }
+function keep(sub: Listed): boolean {
+  return (
+    sub.subreddit_type === 'public' &&
+    !sub.over18 &&
+    sub.quarantine !== true &&
+    /^[A-Za-z0-9][A-Za-z0-9_]{1,20}$/.test(sub.display_name) &&
+    !sub.display_name.startsWith('u_')
+  );
 }
 
-async function main(): Promise<void> {
+function write(listed: readonly Listed[]): void {
   const found = new Map<string, { name: string; members: number }>();
-  let after: string | null = null;
-  for (let page = 1; page <= PAGES; page++) {
-    const { data } = await fetchPage(after);
-    for (const { data: sub } of data.children) {
-      const keep =
-        sub.subreddit_type === 'public' &&
-        !sub.over18 &&
-        sub.quarantine !== true &&
-        /^[A-Za-z0-9][A-Za-z0-9_]{1,20}$/.test(sub.display_name) &&
-        !sub.display_name.startsWith('u_');
-      if (keep)
-        found.set(sub.display_name.toLowerCase(), {
-          name: sub.display_name,
-          members: sub.subscribers ?? 0,
-        });
-    }
-    console.log(`Page ${page}: ${found.size} communities kept so far`);
-    after = data.after;
-    if (!after) break;
-    await sleep(WAIT_MS);
-  }
+  for (const sub of listed.filter(keep))
+    found.set(sub.display_name.toLowerCase(), {
+      name: sub.display_name,
+      members: sub.subscribers ?? 0,
+    });
   const top = [...found.values()]
     .sort((a, b) => b.members - a.members || a.name.localeCompare(b.name))
     .slice(0, TOP_COUNT);
   if (top.length < TOP_COUNT / 2)
-    throw new Error(`Only ${top.length} communities found; not writing.`);
+    throw new Error(
+      `Only ${top.length} usable communities in ${listed.length}; not writing.`
+    );
   const day = new Date().toISOString().slice(0, 10);
   const rows = top.map((s) => `  ['${s.name}', ${s.members}],`).join('\n');
   writeFileSync(
@@ -89,7 +90,19 @@ ${rows}
 ];
 `
   );
-  console.log(`Wrote ${top.length} communities to ${OUT}.`);
+  console.log(
+    `Wrote ${top.length} communities to ${OUT} (from ${listed.length} listed).`
+  );
 }
 
-await main();
+const arg = process.argv[2];
+if (arg === undefined) {
+  console.log(
+    'Usage: npm run pool:top -- --snippet   (prints the browser snippet)\n' +
+      '       npm run pool:top -- <popular-subs.json>'
+  );
+} else if (arg === '--snippet') {
+  console.log(SNIPPET);
+} else {
+  write(JSON.parse(readFileSync(arg, 'utf8')) as Listed[]);
+}
