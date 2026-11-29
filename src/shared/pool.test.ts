@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeSubreddit } from './game/rules';
 import {
+  GUESSABLE,
   POOL,
   CONTAINS_MIN_CHARS,
   SUGGEST_LIMIT,
   SUGGEST_MIN_CHARS,
   findEntry,
+  restatesName,
   suggest,
+  topicsOf,
 } from './pool';
 import type { PoolEntry } from './pool';
 import { POOL_TOPICS } from './pool-topics';
@@ -26,10 +29,38 @@ describe('POOL', () => {
     }
   });
 
-  it('has topic words only for communities in the pool', () => {
-    const names = new Set(POOL.map((e) => e.name));
+  it('keeps guess-only communities apart from the answer pool', () => {
+    expect(GUESSABLE.length).toBeGreaterThan(POOL.length + 100);
+    const seen = new Map<string, string>();
+    for (const entry of GUESSABLE) {
+      for (const s of [entry.name, ...entry.aliases].map(normalizeSubreddit)) {
+        expect(seen.get(s) ?? entry.name, `${s} is used twice`).toBe(
+          entry.name
+        );
+        seen.set(s, entry.name);
+      }
+    }
+    expect(findEntry('cats')).toBeUndefined();
+    expect(findEntry('cats', GUESSABLE)?.name).toBe('cats');
+  });
+
+  it('has topic words only for communities a player can guess', () => {
+    const names = new Set(GUESSABLE.map((e) => e.name));
     for (const name of Object.keys(POOL_TOPICS))
       expect(names.has(name), `${name} is not in the pool`).toBe(true);
+  });
+
+  it('has topic words that add to each name instead of repeating it', () => {
+    for (const entry of GUESSABLE) {
+      for (const topic of POOL_TOPICS[entry.name] ?? [])
+        expect(restatesName(topic, entry), `${entry.name}: "${topic}"`).toBe(
+          false
+        );
+      for (const topic of topicsOf(entry))
+        expect(restatesName(topic, entry), `${entry.name}: "${topic}"`).toBe(
+          false
+        );
+    }
   });
 
   it('marks every country sub as news heavy, and only those', () => {
@@ -118,6 +149,7 @@ describe('suggest', () => {
 
   it('finds communities by topic word, below name matches', () => {
     expect(suggest('bread')[0]).toBe('Breadit');
+    expect(suggest('sourdough')).toEqual(['Sourdough', 'Breadit']);
     expect(suggest('kimchi')).toEqual(['fermentation']);
     expect(suggest('sanderson')).toEqual(['Cosmere']);
     expect(suggest('ham radio')).toEqual(['amateurradio']);
@@ -125,7 +157,27 @@ describe('suggest', () => {
     expect(suggest('chess')[0]).toBe('chess');
     const food = suggest('food');
     expect(food).toHaveLength(SUGGEST_LIMIT);
-    for (const name of food) expect(findEntry(name)?.category).toBe('food');
+    for (const name of food)
+      expect(findEntry(name, GUESSABLE)?.category).toBe('food');
+  });
+
+  it('knows when a topic only repeats a name', () => {
+    const entry = (name: string): PoolEntry => findEntry(name) as PoolEntry;
+    expect(restatesName('keyboards', entry('MechanicalKeyboards'))).toBe(true);
+    expect(restatesName('runners', entry('running'))).toBe(true);
+    expect(restatesName('go', entry('golang'))).toBe(true);
+    expect(restatesName('ham radio', entry('amateurradio'))).toBe(false);
+    expect(restatesName('keycaps', entry('MechanicalKeyboards'))).toBe(false);
+    expect(topicsOf(entry('books'))).not.toContain('books');
+    expect(topicsOf(entry('books'))).toContain('reading');
+  });
+
+  it('suggests guess-only communities too', () => {
+    expect(suggest('cats')[0]).toBe('cats');
+    expect(suggest('r/food')[0]).toBe('food');
+    expect(suggest('/R/Mech Key')).toContain('MechanicalKeyboards');
+    expect(suggest('lego')).toContain('lego');
+    expect(suggest('basketball')).toEqual(['nba']);
   });
 
   it('never counts a topic word as a guess', () => {
