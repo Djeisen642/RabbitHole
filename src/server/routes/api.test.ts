@@ -516,6 +516,14 @@ describe('POST /guess validation', () => {
     const repeat = puzzle((await guess('r/askbaking')).body);
     expect(repeat.guesses).toHaveLength(1);
   });
+
+  it('takes a guess-only community as a wrong guess', async () => {
+    const { guess } = await setup();
+    const view = puzzle((await guess('r/cats')).body);
+    expect(view.guesses.map((g) => [g.name, g.correct])).toEqual([
+      ['cats', false],
+    ]);
+  });
 });
 
 describe('GET /suggest', () => {

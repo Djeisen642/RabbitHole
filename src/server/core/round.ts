@@ -36,7 +36,7 @@ import {
   offersWheels,
 } from '../../shared/game/learning';
 import type { Learner } from '../../shared/game/learning';
-import { POOL, findEntry } from '../../shared/pool';
+import { GUESSABLE, POOL, findEntry } from '../../shared/pool';
 import type { Deps, User } from './deps';
 import {
   asBoolean,
@@ -332,12 +332,13 @@ function freshRound(puzzle: StoredPuzzle): PlayerRound {
 }
 
 /**
- * The community a guess names: a pool entry, or the round's own answer
- * (or one of its aliases), which is accepted even after it has left the
- * pool. Anything else is refused, so the chart only shows real subs.
+ * The community a guess names: an answer-pool or guess-only entry, or the
+ * round's own answer (or one of its aliases), which is accepted even after
+ * it has left the pool. Anything else is refused, so the chart only shows
+ * real subs.
  */
 function guessName(input: string, round: Round): string | null {
-  const entry = findEntry(input, POOL);
+  const entry = findEntry(input, GUESSABLE);
   if (entry) return entry.name;
   return isCorrectGuess(input, round.answer, round.aliases)
     ? round.answer
