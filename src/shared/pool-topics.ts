@@ -27,6 +27,8 @@ export const CATEGORY_TOPICS: Readonly<
   fitness: ['fitness', 'exercise', 'workout', 'sports'],
   food: ['food', 'cooking', 'recipes'],
   gaming: ['games', 'gaming'],
+  // The top communities by members, added without hand-written words.
+  general: [],
   hobby: ['hobby', 'hobbies', 'crafts'],
   humor: ['humor', 'funny'],
   learning: ['learning', 'questions', 'education'],

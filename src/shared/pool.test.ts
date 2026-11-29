@@ -13,6 +13,7 @@ import {
 } from './pool';
 import type { PoolEntry } from './pool';
 import { POOL_TOPICS } from './pool-topics';
+import { TOP_SUBS } from './top-subs-data';
 
 describe('POOL', () => {
   it('has about 280 communities with unique names and spellings', () => {
@@ -42,6 +43,17 @@ describe('POOL', () => {
     }
     expect(findEntry('cats')).toBeUndefined();
     expect(findEntry('cats', GUESSABLE)?.name).toBe('cats');
+  });
+
+  it('has a top-communities list that is valid, unique and by size', () => {
+    expect(TOP_SUBS.length).toBeLessThanOrEqual(2000);
+    const seen = new Set<string>();
+    TOP_SUBS.forEach(([name, members], i) => {
+      expect(name).toMatch(/^[A-Za-z0-9][A-Za-z0-9_]{1,20}$/);
+      expect(seen.has(name.toLowerCase()), `${name} twice`).toBe(false);
+      seen.add(name.toLowerCase());
+      if (i > 0) expect(members).toBeLessThanOrEqual(TOP_SUBS[i - 1]?.[1] ?? 0);
+    });
   });
 
   it('has topic words only for communities a player can guess', () => {
@@ -170,6 +182,17 @@ describe('suggest', () => {
     expect(restatesName('keycaps', entry('MechanicalKeyboards'))).toBe(false);
     expect(topicsOf(entry('books'))).not.toContain('books');
     expect(topicsOf(entry('books'))).toContain('reading');
+  });
+
+  it('ranks hand-picked communities first, then bigger ones', () => {
+    const top = (name: string, members: number) =>
+      ({ name, aliases: [], category: 'general', members }) as PoolEntry;
+    const pool: PoolEntry[] = [
+      top('AskAaa', 100),
+      top('AskZzz', 5_000_000),
+      { name: 'AskMmm', aliases: [], category: 'life' },
+    ];
+    expect(suggest('ask', pool)).toEqual(['AskMmm', 'AskZzz', 'AskAaa']);
   });
 
   it('suggests guess-only communities too', () => {

@@ -13,6 +13,7 @@
 import { normalizeSubreddit } from './game/rules';
 import { POOL_DATA } from './pool-data';
 import { GUESS_ONLY_DATA } from './guess-only-data';
+import { TOP_SUBS } from './top-subs-data';
 import MiniSearch from 'minisearch';
 import type { SearchOptions } from 'minisearch';
 import { CATEGORY_TOPICS, POOL_TOPICS } from './pool-topics';
@@ -26,6 +27,7 @@ export type PoolCategory =
   | 'fitness'
   | 'food'
   | 'gaming'
+  | 'general'
   | 'hobby'
   | 'humor'
   | 'learning'
@@ -54,12 +56,46 @@ export type PoolEntry = {
 
 export const POOL: readonly PoolEntry[] = POOL_DATA;
 
+const CURATED: readonly PoolEntry[] = [...POOL, ...GUESS_ONLY_DATA];
+
 /**
- * Everything a player can guess: the answer pool, then communities that are
- * never the answer (see `guess-only-data.ts`). Suggestions and guesses use
- * this; the picker and the final options use only POOL.
+ * Reddit's top communities by members (see `top-subs-data.ts`) that the
+ * curated lists don't already have, with their member counts.
  */
-export const GUESSABLE: readonly PoolEntry[] = [...POOL, ...GUESS_ONLY_DATA];
+const TOP: readonly (PoolEntry & { members: number })[] = (() => {
+  const known = new Set(CURATED.flatMap(spellings));
+  return TOP_SUBS.filter(([name]) => {
+    const key = normalizeSubreddit(name);
+    if (known.has(key)) return false;
+    known.add(key);
+    return true;
+  }).map(([name, members]) => ({
+    name,
+    aliases: [],
+    category: 'general' as const,
+    members,
+  }));
+})();
+
+/**
+ * Everything a player can guess: the answer pool, the hand-picked
+ * guess-only communities (`guess-only-data.ts`), then Reddit's top
+ * communities by members (`top-subs-data.ts`), all never answers but the
+ * first. Suggestions and guesses use this; the picker and the final options
+ * use only POOL.
+ */
+export const GUESSABLE: readonly PoolEntry[] = [...CURATED, ...TOP];
+
+/**
+ * How much a search hit counts: hand-picked communities first, then the
+ * top communities by size, so "ask" offers r/AskReddit before a smaller
+ * r/Ask-something. Between 1 and 2.
+ */
+function weightOf(entry: PoolEntry): number {
+  const members = (entry as { members?: number }).members;
+  if (members === undefined) return 2;
+  return 1 + Math.min(0.9, Math.log10(Math.max(members, 1)) / 10);
+}
 
 /** Shortest prefix the suggest endpoint answers, and how many it returns. */
 export const SUGGEST_MIN_CHARS = 2;
@@ -87,7 +123,13 @@ export function findEntry(
   );
 }
 
-type Indexed = { id: number; name: string; aliases: string; topics: string };
+type Indexed = {
+  id: number;
+  name: string;
+  aliases: string;
+  topics: string;
+  weight: number;
+};
 
 /** How each index field turns one squashed or spelled-out name into terms. */
 const FIELD_TERMS = {
@@ -154,10 +196,10 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
   if (cached) return cached;
   const index = new MiniSearch<Indexed>({
     fields: [...FIELDS, 'topics'],
-    storeFields: ['name'],
+    storeFields: ['name', 'weight'],
     extractField: (doc, field) =>
-      field === 'id'
-        ? doc.id
+      field === 'id' || field === 'weight'
+        ? doc[field]
         : field === 'topics'
           ? doc.topics
           : field.endsWith('Alias')
@@ -178,6 +220,7 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
       name: entry.name,
       aliases: entry.aliases.join('\n'),
       topics: topicsOf(entry).join('\n'),
+      weight: weightOf(entry),
     }))
   );
   indexes.set(pool, index);
@@ -208,17 +251,24 @@ export function suggest(
   const flat = normalizeSubreddit(input);
   if (flat.length < SUGGEST_MIN_CHARS) return [];
   const index = indexFor(pool);
+  const boostDocument = (
+    _id: unknown,
+    _term: string,
+    stored?: Record<string, unknown>
+  ): number => Number(stored?.['weight'] ?? 1);
   const whole = (kind: Kind): SearchOptions => ({
     fields: fieldsOf(kind),
     boost: boostName(kind),
     prefix: true,
     tokenize: (q) => [q],
+    boostDocument,
   });
   const byWords: SearchOptions = {
     fields: fieldsOf('words'),
     boost: boostName('words'),
     combineWith: 'AND',
     prefix: true,
+    boostDocument,
     tokenize: (q) => q.split(' ').filter((w) => w !== ''),
   };
   const words = searchQuery(input);
