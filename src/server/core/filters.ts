@@ -95,10 +95,12 @@ function giveawayTerms(entry: PoolEntry): string {
  * Some communities require a tag naming them at the start of every title
  * ("ELI5:", "LPT:", "[TOMT]") or a heading in every body ("Why YSK:").
  * The tag says nothing about the post, so it is dropped rather than
- * rejecting the whole community. Only a tag in brackets or followed by
- * ":", "-" or "|" counts, at the start of a line, so a title that merely
- * opens with the topic ("Tea is great") is left alone; anything that
- * still names the answer afterwards is rejected as usual.
+ * rejecting the whole community. A tag in brackets or followed by ":",
+ * "-" or "|" counts at the start of any line. An all-caps abbreviation
+ * also counts when only a comma or a space follows it ("ELI5, how...",
+ * "ELI5 why..."), so a title that merely opens with the topic ("Tea is
+ * great", "Tea, coffee or both?") is left alone. Anything that still
+ * names the answer afterwards is rejected as usual.
  */
 export function stripNameTags(text: string, entry: PoolEntry): string {
   const terms = giveawayTerms(entry);
@@ -106,11 +108,23 @@ export function stripNameTags(text: string, entry: PoolEntry): string {
     `^([ \\t]*)(why[ \\t]+)?(?:[\\[(][ \\t]*(?:${terms})[ \\t]*[\\])]|(?:${terms})[ \\t]*[:|\\-–—])[ \\t]*`,
     'gim'
   );
-  return text
+  const abbreviation = new RegExp(
+    `^([ \\t]*)(${terms})(?:[ \\t]*,|[ \\t])[ \\t]*(?=\\S)`,
+    'gim'
+  );
+  const original = text.trim();
+  const stripped = text
     .replace(tag, (_m, indent: string, why?: string) =>
       why ? `${indent}${why.trim()}: ` : indent
     )
+    .replace(abbreviation, (match, indent: string, term: string) =>
+      /^[A-Z][A-Z0-9]{1,5}$/.test(term) ? indent : match
+    )
     .trim();
+  // "ELI5, how do..." reads better as "How do...".
+  return stripped !== original && /^[a-z]/.test(stripped)
+    ? stripped.charAt(0).toUpperCase() + stripped.slice(1)
+    : stripped;
 }
 
 /** Replace every mention of the answer with "?????" (keeping an r/ prefix). */
