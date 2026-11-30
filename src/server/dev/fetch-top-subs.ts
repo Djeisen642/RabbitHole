@@ -12,12 +12,15 @@
  *    page (about four minutes) and downloads `popular-subs.json`.
  * 2. Run `npm run pool:top -- ~/Downloads/popular-subs.json`.
  *
- * Keeps public, non-NSFW, non-quarantined communities with plain names,
+ * Keeps public, non-NSFW, non-quarantined communities with plain names that
+ * aren't in BLOCKED_SUBS,
  * then the TOP_COUNT with the most members. The listing is ordered by
  * activity, so the snippet reads PAGES pages (more than TOP_COUNT
  * communities) before this sorts by members.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { normalizeSubreddit } from '../../shared/game/rules';
+import { BLOCKED_SUBS } from '../../shared/pool';
 
 const TOP_COUNT = 5000;
 const PAGES = 100;
@@ -52,13 +55,16 @@ type Listed = {
   subreddit_type: string;
 };
 
+const BLOCKED = new Set(BLOCKED_SUBS.map(normalizeSubreddit));
+
 function keep(sub: Listed): boolean {
   return (
     sub.subreddit_type === 'public' &&
     !sub.over18 &&
     sub.quarantine !== true &&
     /^[A-Za-z0-9][A-Za-z0-9_]{1,20}$/.test(sub.display_name) &&
-    !sub.display_name.startsWith('u_')
+    !sub.display_name.startsWith('u_') &&
+    !BLOCKED.has(normalizeSubreddit(sub.display_name))
   );
 }
 

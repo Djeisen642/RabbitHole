@@ -60,11 +60,24 @@ export const POOL: readonly PoolEntry[] = POOL_DATA;
 export const CURATED: readonly PoolEntry[] = [...POOL, ...GUESS_ONLY_DATA];
 
 /**
+ * Communities Reddit doesn't mark NSFW but that don't belong in a game's
+ * suggestions. Kept out of the top list here and when it is generated.
+ */
+export const BLOCKED_SUBS: readonly string[] = [
+  'fightporn',
+  'onlyfansadvice',
+  'sex',
+];
+
+/**
  * Reddit's top communities by members (see `top-subs-data.ts`) that the
  * curated lists don't already have, with their member counts.
  */
 const TOP: readonly (PoolEntry & { members: number })[] = (() => {
-  const known = new Set(CURATED.flatMap(spellings));
+  const known = new Set([
+    ...CURATED.flatMap(spellings),
+    ...BLOCKED_SUBS.map(normalizeSubreddit),
+  ]);
   return TOP_SUBS.filter(([name]) => {
     const key = normalizeSubreddit(name);
     if (known.has(key)) return false;

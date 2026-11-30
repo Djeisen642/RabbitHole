@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeSubreddit } from './game/rules';
 import {
+  BLOCKED_SUBS,
   CURATED,
   GUESSABLE,
   POOL,
@@ -214,6 +215,13 @@ describe('suggest', () => {
     expect(suggest('r/food')).toContain('food');
     for (const [name] of TOP_SUBS.slice(0, 50))
       expect(suggest(name)).toContain(name);
+  });
+
+  it('never suggests or accepts a blocked community', () => {
+    for (const name of BLOCKED_SUBS) {
+      expect(findEntry(name, GUESSABLE)).toBeUndefined();
+      expect(suggest(name)).not.toContain(name);
+    }
   });
 
   it('never counts a topic word as a guess', () => {
