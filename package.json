@@ -12,6 +12,7 @@
     "launch": "npm run deploy && devvit publish",
     "lint": "eslint 'src/**/*.{ts,tsx}' --max-warnings 0",
     "login": "devvit login",
+    "pool:top": "tsx src/server/dev/fetch-top-subs.ts",
     "test:types": "tsc --build",
     "test": "vitest run",
     "test:watch": "vitest",

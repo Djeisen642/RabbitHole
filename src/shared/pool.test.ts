@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeSubreddit } from './game/rules';
 import {
+  CURATED,
   GUESSABLE,
   POOL,
   CONTAINS_MIN_CHARS,
@@ -13,6 +14,7 @@ import {
 } from './pool';
 import type { PoolEntry } from './pool';
 import { POOL_TOPICS } from './pool-topics';
+import { TOP_SUBS } from './top-subs-data';
 
 describe('POOL', () => {
   it('has about 280 communities with unique names and spellings', () => {
@@ -42,6 +44,17 @@ describe('POOL', () => {
     }
     expect(findEntry('cats')).toBeUndefined();
     expect(findEntry('cats', GUESSABLE)?.name).toBe('cats');
+  });
+
+  it('has a top-communities list that is valid, unique and by size', () => {
+    expect(TOP_SUBS.length).toBeLessThanOrEqual(5000);
+    const seen = new Set<string>();
+    TOP_SUBS.forEach(([name, members], i) => {
+      expect(name).toMatch(/^[A-Za-z0-9][A-Za-z0-9_]{1,20}$/);
+      expect(seen.has(name.toLowerCase()), `${name} twice`).toBe(false);
+      seen.add(name.toLowerCase());
+      if (i > 0) expect(members).toBeLessThanOrEqual(TOP_SUBS[i - 1]?.[1] ?? 0);
+    });
   });
 
   it('has topic words only for communities a player can guess', () => {
@@ -85,8 +98,8 @@ describe('suggest', () => {
   it('needs at least two characters', () => {
     expect(SUGGEST_MIN_CHARS).toBe(2);
     expect(suggest('')).toEqual([]);
-    expect(suggest('b')).toEqual([]);
-    expect(suggest('r/b')).toEqual([]);
+    expect(suggest('b', CURATED)).toEqual([]);
+    expect(suggest('r/b', CURATED)).toEqual([]);
   });
 
   it('never returns more than the limit, so the pool cannot be listed', () => {
@@ -98,10 +111,10 @@ describe('suggest', () => {
   });
 
   it('puts name matches before alias matches', () => {
-    const names = suggest('bre');
+    const names = suggest('bre', CURATED);
     expect(names[0]).toBe('Breadit');
-    expect(suggest('canadi')).toEqual(['canada']);
-    expect(suggest('r/mech')).toContain('MechanicalKeyboards');
+    expect(suggest('canadi', CURATED)).toEqual(['canada']);
+    expect(suggest('r/mech', CURATED)).toContain('MechanicalKeyboards');
   });
 
   it('matches mid-name from three characters, after prefix matches', () => {
@@ -125,9 +138,11 @@ describe('suggest', () => {
   });
 
   it('matches typed words against the words of a name', () => {
-    expect(suggest('mech key')).toContain('MechanicalKeyboards');
-    expect(suggest('mechanical keyboards')).toContain('MechanicalKeyboards');
-    expect(suggest('eat cheap')).toContain('EatCheapAndHealthy');
+    expect(suggest('mech key', CURATED)).toContain('MechanicalKeyboards');
+    expect(suggest('mechanical keyboards', CURATED)).toContain(
+      'MechanicalKeyboards'
+    );
+    expect(suggest('eat cheap', CURATED)).toContain('EatCheapAndHealthy');
   });
 
   it('forgives one typo from five letters, ranked last', () => {
@@ -139,8 +154,8 @@ describe('suggest', () => {
       'keybordsclub',
       'MechanicalKeyboards',
     ]);
-    expect(suggest('mech keybords')).toContain('MechanicalKeyboards');
-    expect(suggest('photograpy')).toContain('photography');
+    expect(suggest('mech keybords', CURATED)).toContain('MechanicalKeyboards');
+    expect(suggest('photograpy', CURATED)).toContain('photography');
     expect(suggest('kbd', pool)).toEqual([]);
     expect(suggest('keyboads', pool)).toEqual(['MechanicalKeyboards']);
     // MiniSearch counts a swap of two letters as two edits.
@@ -148,14 +163,14 @@ describe('suggest', () => {
   });
 
   it('finds communities by topic word, below name matches', () => {
-    expect(suggest('bread')[0]).toBe('Breadit');
-    expect(suggest('sourdough')).toEqual(['Sourdough', 'Breadit']);
-    expect(suggest('kimchi')).toEqual(['fermentation']);
-    expect(suggest('sanderson')).toEqual(['Cosmere']);
-    expect(suggest('ham radio')).toEqual(['amateurradio']);
+    expect(suggest('bread', CURATED)[0]).toBe('Breadit');
+    expect(suggest('sourdough', CURATED)).toEqual(['Sourdough', 'Breadit']);
+    expect(suggest('kimchi', CURATED)).toEqual(['fermentation']);
+    expect(suggest('sanderson', CURATED)).toEqual(['Cosmere']);
+    expect(suggest('ham radio', CURATED)).toEqual(['amateurradio']);
     // "chess" is a name, so it outranks subs whose topic is chess-like.
-    expect(suggest('chess')[0]).toBe('chess');
-    const food = suggest('food');
+    expect(suggest('chess', CURATED)[0]).toBe('chess');
+    const food = suggest('food', CURATED);
     expect(food).toHaveLength(SUGGEST_LIMIT);
     for (const name of food)
       expect(findEntry(name, GUESSABLE)?.category).toBe('food');
@@ -172,12 +187,33 @@ describe('suggest', () => {
     expect(topicsOf(entry('books'))).toContain('reading');
   });
 
+  it('ranks hand-picked communities first, then bigger ones', () => {
+    const top = (name: string, members: number) =>
+      ({ name, aliases: [], category: 'general', members }) as PoolEntry;
+    const pool: PoolEntry[] = [
+      top('AskAaa', 100),
+      top('AskZzz', 5_000_000),
+      { name: 'AskMmm', aliases: [], category: 'life' },
+    ];
+    expect(suggest('ask', pool)).toEqual(['AskMmm', 'AskZzz', 'AskAaa']);
+  });
+
   it('suggests guess-only communities too', () => {
-    expect(suggest('cats')[0]).toBe('cats');
-    expect(suggest('r/food')[0]).toBe('food');
-    expect(suggest('/R/Mech Key')).toContain('MechanicalKeyboards');
-    expect(suggest('lego')).toContain('lego');
-    expect(suggest('basketball')).toEqual(['nba']);
+    expect(suggest('cats', CURATED)[0]).toBe('cats');
+    expect(suggest('r/food', CURATED)[0]).toBe('food');
+    expect(suggest('/R/Mech Key', CURATED)).toContain('MechanicalKeyboards');
+    expect(suggest('lego', CURATED)).toContain('lego');
+    expect(suggest('basketball', CURATED)).toEqual(['nba']);
+  });
+
+  it('searches the top communities too, without burying hand-picked ones', () => {
+    // These hold whatever the generated top list holds.
+    expect(suggest('basketball')).toContain('nba');
+    expect(suggest('canadi')).toContain('canada');
+    expect(suggest('sanderson')).toContain('Cosmere');
+    expect(suggest('r/food')).toContain('food');
+    for (const [name] of TOP_SUBS.slice(0, 50))
+      expect(suggest(name)).toContain(name);
   });
 
   it('never counts a topic word as a guess', () => {
