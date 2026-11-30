@@ -46,7 +46,7 @@ describe('POOL', () => {
   });
 
   it('has a top-communities list that is valid, unique and by size', () => {
-    expect(TOP_SUBS.length).toBeLessThanOrEqual(2000);
+    expect(TOP_SUBS.length).toBeLessThanOrEqual(5000);
     const seen = new Set<string>();
     TOP_SUBS.forEach(([name, members], i) => {
       expect(name).toMatch(/^[A-Za-z0-9][A-Za-z0-9_]{1,20}$/);

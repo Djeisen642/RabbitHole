@@ -9,7 +9,7 @@
  * 1. Open https://www.reddit.com while logged in, open the browser's
  *    developer console, and paste the snippet that
  *    `npm run pool:top -- --snippet` prints. It reads the listing page by
- *    page (about two minutes) and downloads `popular-subs.json`.
+ *    page (about four minutes) and downloads `popular-subs.json`.
  * 2. Run `npm run pool:top -- ~/Downloads/popular-subs.json`.
  *
  * Keeps public, non-NSFW, non-quarantined communities with plain names,
@@ -19,8 +19,8 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const TOP_COUNT = 2000;
-const PAGES = 40;
+const TOP_COUNT = 5000;
+const PAGES = 100;
 const OUT = 'src/shared/top-subs-data.ts';
 
 /** Runs in the browser console on reddit.com; same-origin, so logged in. */
@@ -72,7 +72,7 @@ function write(listed: readonly Listed[]): void {
   const top = [...found.values()]
     .sort((a, b) => b.members - a.members || a.name.localeCompare(b.name))
     .slice(0, TOP_COUNT);
-  if (top.length < TOP_COUNT / 2)
+  if (top.length < 1000)
     throw new Error(
       `Only ${top.length} usable communities in ${listed.length}; not writing.`
     );
