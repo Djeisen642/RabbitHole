@@ -13,14 +13,14 @@
  * 2. Run `npm run pool:top -- ~/Downloads/popular-subs.json`.
  *
  * Keeps public, non-NSFW, non-quarantined communities with plain names that
- * aren't in BLOCKED_SUBS,
+ * aren't in BLOCKED_SUBS (`blocked-subs.ts`),
  * then the TOP_COUNT with the most members. The listing is ordered by
  * activity, so the snippet reads PAGES pages (more than TOP_COUNT
  * communities) before this sorts by members.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { normalizeSubreddit } from '../../shared/game/rules';
-import { BLOCKED_SUBS } from '../../shared/pool';
+import { BLOCKED_SUBS } from './blocked-subs';
 
 const TOP_COUNT = 5000;
 const PAGES = 100;
