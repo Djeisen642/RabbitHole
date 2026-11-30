@@ -399,6 +399,109 @@ export const POOL_DATA: readonly PoolEntry[] = [
   e('humor', 'LucidDreaming', ['lucid dreaming']),
   e('humor', 'UnresolvedMysteries', ['unresolved mysteries']),
 
+  // Added Nov 30 (second batch): communities that are text by design,
+  // like ask, advice and discussion subs, after the first batch's
+  // screenshot-heavy game subs failed the pool check.
+  // Advice, questions and everyday life
+  e('life', 'changemyview', ['cmv', 'change my view']),
+  e('life', 'selfimprovement', ['self improvement']),
+  e('life', 'ifyoulikeblank', ['if you like blank']),
+  e('life', 'namenerds', ['name nerds']),
+  e('life', 'casualiama', ['casual iama', 'casual ama']),
+  e('life', 'IsItBullshit', ['is it bullshit']),
+  e('life', 'whowouldwin', ['who would win']),
+  e('life', 'WouldYouRather', ['would you rather', 'wyr']),
+  e('life', 'hypotheticalsituation', [
+    'hypothetical situation',
+    'hypothetical situations',
+  ]),
+  e('life', 'badroommates', ['bad roommates']),
+  e('life', 'SeriousConversation', ['serious conversation']),
+  e('life', 'nosurf', ['no surf']),
+  e('life', 'lostmedia', ['lost media']),
+  e('life', 'TrueCrimeDiscussion', ['true crime discussion']),
+  e('life', 'HousingUK', ['housing uk']),
+  e('life', 'askcarguys', ['ask car guys']),
+  e('life', 'morbidquestions', ['morbid questions']),
+
+  // Ask the locals
+  e('places', 'AskAnAustralian', ['ask an australian']),
+  e('places', 'AskACanadian', ['ask a canadian']),
+  e('places', 'AskIndia', ['ask india']),
+  e('places', 'askSingapore', ['ask singapore']),
+  e('places', 'AskAGerman', ['ask a german']),
+  e('places', 'askswitzerland', ['ask switzerland']),
+  e('places', 'asklatinamerica', ['ask latin america']),
+  e('places', 'AskNYC', ['ask nyc']),
+  e('places', 'askTO', ['ask toronto']),
+  e('places', 'AskChicago', ['ask chicago']),
+  e('places', 'AskSF', ['ask sf']),
+  e('places', 'AskLosAngeles', ['ask los angeles', 'ask la']),
+
+  // Work and money
+  e('work', 'sidehustle', ['side hustle']),
+  e('work', 'FinancialCareers', ['financial careers']),
+  e('work', 'jobsearchhacks', ['job search hacks']),
+  e('work', 'churning'),
+  e('work', 'ValueInvesting', ['value investing']),
+  e('work', 'whitecoatinvestor', ['white coat investor', 'wci']),
+  e('work', 'TheMoneyGuy', ['the money guy']),
+  e('work', 'humanresources', ['human resources']),
+  e('work', 'UXDesign', ['ux design']),
+  e('work', 'urbanplanning', ['urban planning']),
+  e('work', 'askcarsales', ['ask car sales']),
+  e('work', 'CanadianInvestor', ['canadian investor']),
+  e('work', 'RemoteJobs', ['remote jobs']),
+  e('work', 'biglaw', ['big law']),
+  e('work', 'eBaySellerAdvice', ['ebay seller advice']),
+  e('work', 'workingmoms', ['working moms']),
+  e('work', 'physicianassistant', ['physician assistant']),
+  e('work', 'audioengineering', ['audio engineering']),
+
+  // Learning
+  e('learning', 'APStudents', ['ap students']),
+  e('learning', 'UniUK', ['uni uk']),
+  e('learning', 'SGExams', ['sg exams']),
+  e('learning', 'chemhelp', ['chem help']),
+  e('learning', 'learnfrench', ['learn french']),
+  e('learning', 'LearnerDriverUK', ['learner driver uk']),
+  e('learning', 'ElectricalEngineering', ['electrical engineering']),
+  e('learning', 'civilengineering', ['civil engineering']),
+  e('learning', 'WarCollege', ['war college']),
+  e('learning', 'badhistory', ['bad history']),
+  e('learning', 'CriticalTheory', ['critical theory']),
+
+  // Tech
+  e('tech', 'HomeNetworking', ['home networking']),
+  e('tech', 'AskNetsec', ['ask netsec']),
+  e('tech', 'SuggestALaptop', ['suggest a laptop']),
+  e('tech', 'HeadphoneAdvice', ['headphone advice']),
+
+  // Books, stories and lore
+  e('books', 'AskScienceFiction', ['ask science fiction']),
+  e('books', 'FanFiction', ['fan fiction', 'fanfic']),
+  e('books', 'ProgressionFantasy', ['progression fantasy']),
+  e('books', 'noveltranslations', ['novel translations']),
+  e('books', 'selfpublish', ['self publish']),
+  e('books', '40kLore', ['40k lore']),
+
+  // Screen
+  e('media', 'CharacterRant', ['character rant']),
+  e('media', 'kdramarecommends', ['kdrama recommends']),
+
+  // Games
+  e('gaming', 'teslore', ['tes lore']),
+  e('gaming', 'gamingsuggestions', ['gaming suggestions']),
+  e('gaming', 'OverwatchUniversity', ['overwatch university']),
+  e('gaming', 'RealTimeStrategy', ['real time strategy']),
+  e('gaming', 'warcraftlore', ['warcraft lore']),
+  e('gaming', 'minecraftsuggestions', ['minecraft suggestions']),
+
+  // Sports
+  e('sports', 'NFLNoobs', ['nfl noobs']),
+  e('sports', 'BasketballTips', ['basketball tips']),
+  e('sports', 'nbadiscussion', ['nba discussion']),
+
   // Countries whose communities post mostly in English. News and politics
   // heavy, so the picker filters them harder. The demonym is an alias so a
   // title that says "Canadian" gives nothing away.
