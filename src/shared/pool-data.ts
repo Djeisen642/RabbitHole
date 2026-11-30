@@ -468,7 +468,6 @@ export const POOL_DATA: readonly PoolEntry[] = [
   e('learning', 'ElectricalEngineering', ['electrical engineering']),
   e('learning', 'civilengineering', ['civil engineering']),
   e('learning', 'WarCollege', ['war college']),
-  e('learning', 'badhistory', ['bad history']),
   e('learning', 'CriticalTheory', ['critical theory']),
 
   // Tech
@@ -495,7 +494,6 @@ export const POOL_DATA: readonly PoolEntry[] = [
   e('gaming', 'OverwatchUniversity', ['overwatch university']),
   e('gaming', 'RealTimeStrategy', ['real time strategy']),
   e('gaming', 'warcraftlore', ['warcraft lore']),
-  e('gaming', 'minecraftsuggestions', ['minecraft suggestions']),
 
   // Sports
   e('sports', 'NFLNoobs', ['nfl noobs']),

@@ -276,4 +276,6 @@ export const GUESS_ONLY_DATA: readonly PoolEntry[] = [
   country('Philippines', ['philippine', 'filipino', 'filipina', 'filipinos']),
   country('Scotland', ['scottish', 'scots']),
   country('mexico', ['mexican', 'mexicans']),
+  g('learning', 'badhistory', ['bad history']),
+  g('gaming', 'minecraftsuggestions', ['minecraft suggestions']),
 ];
