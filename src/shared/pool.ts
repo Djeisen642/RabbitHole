@@ -56,7 +56,8 @@ export type PoolEntry = {
 
 export const POOL: readonly PoolEntry[] = POOL_DATA;
 
-const CURATED: readonly PoolEntry[] = [...POOL, ...GUESS_ONLY_DATA];
+/** The hand-picked communities: answers plus guess-only ones. */
+export const CURATED: readonly PoolEntry[] = [...POOL, ...GUESS_ONLY_DATA];
 
 /**
  * Reddit's top communities by members (see `top-subs-data.ts`) that the
