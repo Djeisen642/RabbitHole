@@ -18,6 +18,7 @@ import {
   pickTopComment,
   pickTopPost,
   postProblem,
+  stripNameTags,
   subredditProblem,
 } from './filters';
 import type { SourceComment, SourcePost, SubredditFacts } from './source';
@@ -87,6 +88,64 @@ describe('containsGiveaway and maskGiveaways', () => {
     expect(
       maskGiveaways('Welcome to r/Breadit, fellow breddit fans', breadit)
     ).toBe('Welcome to r/?????, fellow ????? fans');
+  });
+});
+
+const eli5: PoolEntry = {
+  name: 'explainlikeimfive',
+  aliases: ['explain like im five', 'eli5'],
+  category: 'learning',
+};
+const ysk: PoolEntry = {
+  name: 'YouShouldKnow',
+  aliases: ['ysk', 'you should know'],
+  category: 'learning',
+};
+const tomt: PoolEntry = {
+  name: 'tipofmytongue',
+  aliases: ['tip of my tongue', 'tomt'],
+  category: 'life',
+};
+const tea: PoolEntry = { name: 'tea', aliases: ['teas'], category: 'food' };
+
+describe('stripNameTags', () => {
+  it('drops a tag naming the sub at the start of a title', () => {
+    expect(stripNameTags('ELI5: Why is the sky blue?', eli5)).toBe(
+      'Why is the sky blue?'
+    );
+    expect(stripNameTags('eli5 - how do magnets work', eli5)).toBe(
+      'how do magnets work'
+    );
+    expect(stripNameTags('[TOMT][SONG] A 90s song about rain', tomt)).toBe(
+      '[SONG] A 90s song about rain'
+    );
+    expect(stripNameTags('(YSK) Your tires go bad with age', ysk)).toBe(
+      'Your tires go bad with age'
+    );
+  });
+
+  it('keeps the "why" of a "Why YSK:" heading in a body', () => {
+    expect(
+      stripNameTags('Check the date code.\n\nWhy YSK: Old tires crack.', ysk)
+    ).toBe('Check the date code.\n\nWhy: Old tires crack.');
+  });
+
+  it('leaves a title that only starts with the topic, or names it later', () => {
+    expect(stripNameTags('Tea is better than coffee', tea)).toBe(
+      'Tea is better than coffee'
+    );
+    expect(stripNameTags('Why do people say ELI5: so much', eli5)).toBe(
+      'Why do people say ELI5: so much'
+    );
+  });
+
+  it('lets a tagged post through, but not one naming the sub elsewhere', () => {
+    expect(
+      postProblem(post({ title: 'ELI5: Why does bread rise?' }), eli5)
+    ).toBeNull();
+    expect(postProblem(post({ title: 'ELI5: what is ELI5 for?' }), eli5)).toBe(
+      'title names the sub'
+    );
   });
 });
 

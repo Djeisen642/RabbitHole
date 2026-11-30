@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POOL, findEntry } from '../../shared/pool';
+import { CURATED, POOL, findEntry } from '../../shared/pool';
 import type { PoolEntry } from '../../shared/pool';
 import { MOCK_SALT, createMockDeps } from './mock/mock-deps';
 import { MOCK_POOL, createMockSource } from './mock/mock-source';
@@ -33,7 +33,7 @@ import { clueView } from './puzzle-view';
 
 const NOW = new Date('2026-11-25T15:00:00Z');
 const entry = (name: string): PoolEntry => {
-  const found = findEntry(name, POOL);
+  const found = findEntry(name, CURATED);
   if (!found) throw new Error(`no pool entry ${name}`);
   return found;
 };
