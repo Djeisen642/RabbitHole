@@ -62,18 +62,8 @@ function truncateComment(
  * iron" also catches "cast-iron" and "castiron".
  */
 function giveawayPattern(entry: PoolEntry): RegExp {
-  const terms = [entry.name, ...entry.aliases]
-    .map((t) => t.trim().toLowerCase())
-    .filter((t) => t.length > 0)
-    .sort((a, b) => b.length - a.length)
-    .map((t) =>
-      t
-        .split(/[\s_-]+/)
-        .map(escape)
-        .join('[\\s_-]*')
-    );
   return new RegExp(
-    `(\\/?r\\/)?(?<![a-z0-9])(?:${terms.join('|')})(?![a-z0-9])`,
+    `(\\/?r\\/)?(?<![a-z0-9])(?:${giveawayTerms(entry)})(?![a-z0-9])`,
     'gi'
   );
 }
@@ -84,6 +74,43 @@ export function containsGiveaway(text: string, entry: PoolEntry): boolean {
   // Long names glued into other words ("#castironcooking") still count.
   const name = normalizeSubreddit(entry.name);
   return name.length >= 8 && normalizeSubreddit(text).includes(name);
+}
+
+/** The answer's name and aliases as regex alternatives, longest first. */
+function giveawayTerms(entry: PoolEntry): string {
+  return [entry.name, ...entry.aliases]
+    .map((t) => t.trim().toLowerCase())
+    .filter((t) => t.length > 0)
+    .sort((a, b) => b.length - a.length)
+    .map((t) =>
+      t
+        .split(/[\s_-]+/)
+        .map(escape)
+        .join('[\\s_-]*')
+    )
+    .join('|');
+}
+
+/**
+ * Some communities require a tag naming them at the start of every title
+ * ("ELI5:", "LPT:", "[TOMT]") or a heading in every body ("Why YSK:").
+ * The tag says nothing about the post, so it is dropped rather than
+ * rejecting the whole community. Only a tag in brackets or followed by
+ * ":", "-" or "|" counts, at the start of a line, so a title that merely
+ * opens with the topic ("Tea is great") is left alone; anything that
+ * still names the answer afterwards is rejected as usual.
+ */
+export function stripNameTags(text: string, entry: PoolEntry): string {
+  const terms = giveawayTerms(entry);
+  const tag = new RegExp(
+    `^([ \\t]*)(why[ \\t]+)?(?:[\\[(][ \\t]*(?:${terms})[ \\t]*[\\])]|(?:${terms})[ \\t]*[:|\\-–—])[ \\t]*`,
+    'gim'
+  );
+  return text
+    .replace(tag, (_m, indent: string, why?: string) =>
+      why ? `${indent}${why.trim()}: ` : indent
+    )
+    .trim();
 }
 
 /** Replace every mention of the answer with "?????" (keeping an r/ prefix). */
@@ -179,8 +206,8 @@ const GONE = new Set(['[removed]', '[deleted]']);
  * a watermark).
  */
 export function postProblem(post: SourcePost, entry: PoolEntry): string | null {
-  const title = post.title.trim();
-  const body = post.body.trim();
+  const title = stripNameTags(post.title, entry);
+  const body = stripNameTags(post.body, entry);
   if (!post.isSelf) return 'not a text post';
   if (post.nsfw) return 'nsfw';
   if (post.spoiler) return 'spoiler';
@@ -269,7 +296,7 @@ export function pickTopPost(
   exclude: ReadonlySet<string> = new Set()
 ): { title: string; score: number; createdAt: number } | null {
   for (const post of posts) {
-    const title = post.title.trim();
+    const title = stripNameTags(post.title, entry);
     if (exclude.has(post.id)) continue;
     if (post.nsfw || post.spoiler || post.removed || post.stickied) continue;
     if (GONE.has(title)) continue;

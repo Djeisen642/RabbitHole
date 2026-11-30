@@ -17,7 +17,7 @@
 import { createHmac } from 'node:crypto';
 import type { PuzzleDate } from '../../shared/game/day';
 import { isCorrectGuess, normalizeSubreddit } from '../../shared/game/rules';
-import { POOL, findEntry } from '../../shared/pool';
+import { CURATED, POOL, findEntry } from '../../shared/pool';
 import type { PoolEntry } from '../../shared/pool';
 import type { Deps } from './deps';
 import { answersFrom, pickSalt } from './puzzle-pick';
@@ -42,7 +42,9 @@ export function choiceOptions(args: {
 }): string[] {
   const { answer, count, date, salt, pool, exclude } = args;
   if (count <= 0) return [];
-  const entry = findEntry(answer, pool);
+  // An answer taken out of the pool since it was picked keeps its category
+  // and aliases.
+  const entry = findEntry(answer, pool) ?? findEntry(answer, CURATED);
   const aliases = entry?.aliases ?? [];
   const seen = new Set<string>();
   const distractors = pool

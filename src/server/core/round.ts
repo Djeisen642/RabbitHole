@@ -36,7 +36,7 @@ import {
   offersWheels,
 } from '../../shared/game/learning';
 import type { Learner } from '../../shared/game/learning';
-import { GUESSABLE, POOL, findEntry } from '../../shared/pool';
+import { CURATED, GUESSABLE, findEntry } from '../../shared/pool';
 import type { Deps, User } from './deps';
 import {
   asBoolean,
@@ -95,7 +95,7 @@ async function startFor(
   const count = learner === null ? 0 : offer ? CHOICES : choiceCount(learner);
   return {
     answer: puzzle.answer,
-    aliases: [...(findEntry(puzzle.answer, POOL)?.aliases ?? [])],
+    aliases: [...(findEntry(puzzle.answer, CURATED)?.aliases ?? [])],
     hasCustomIcon: puzzle.hasCustomIcon,
     hasTopPost: puzzle.topPost !== null,
     from,
@@ -324,7 +324,7 @@ export async function loadRound(
  */
 function freshRound(puzzle: StoredPuzzle): PlayerRound {
   const round = newRound(puzzle.answer, {
-    aliases: findEntry(puzzle.answer, POOL)?.aliases ?? [],
+    aliases: findEntry(puzzle.answer, CURATED)?.aliases ?? [],
     hasCustomIcon: puzzle.hasCustomIcon,
     hasTopPost: puzzle.topPost !== null,
   });

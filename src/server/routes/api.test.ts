@@ -5,7 +5,7 @@ import type {
   SuggestResponse,
 } from '../../shared/api';
 import { MOCK_POST_URL, createMockDeps } from '../core/mock/mock-deps';
-import { findEntry, POOL } from '../../shared/pool';
+import { CURATED, findEntry, POOL } from '../../shared/pool';
 import { runDailyPick } from '../core/puzzle-pick';
 import { LIVE_CHECK_MS } from '../core/puzzle-serve';
 import { loadPuzzle, savePuzzle } from '../core/puzzle-store';
@@ -65,7 +65,7 @@ async function setup(
 ) {
   const deps = createMockDeps({ now: NOW, quiet: true });
   if (!options.newPlayer) await knowsTheGame(deps);
-  const entry = findEntry(answer, POOL);
+  const entry = findEntry(answer, CURATED);
   if (!entry) throw new Error('missing entry');
   // Pin the answer so the test knows it; guesses still resolve against the
   // whole mock pool.
@@ -572,10 +572,15 @@ async function loseTyping(
   const wrong = (names: readonly string[]): string[] =>
     names.filter((n) => normalizeSubreddit(n) !== normalizeSubreddit(answer));
   const typed = wrong(POOL.map((e) => e.name));
+  const used = new Set<string>();
+  const fresh = (names: readonly string[]): string[] =>
+    wrong(names).filter((n) => !used.has(normalizeSubreddit(n)));
   let view: PuzzleResponse | null = null;
   for (let i = 0; i < typed.length; i += 1) {
-    // The last guess of a typed round is a pick from ten options.
-    const name = view?.choices ? wrong(view.choices)[0] : typed[i];
+    // The last guess of a typed round is a pick from ten options, which
+    // may include one already typed (a repeat isn't counted).
+    const name = view?.choices ? fresh(view.choices)[0] : typed[i];
+    used.add(normalizeSubreddit(name ?? ''));
     view = puzzle((await t.guess(name ?? '', date)).body);
     if (view.status !== 'playing') return view;
   }

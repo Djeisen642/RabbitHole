@@ -8,7 +8,7 @@
  * - `live-lock:YYYY-MM-DD` lock guarding the liveness check.
  */
 import type { PuzzleDate } from '../../shared/game/day';
-import { POOL, findEntry } from '../../shared/pool';
+import { CURATED, findEntry } from '../../shared/pool';
 import type { Deps } from './deps';
 import { tryLock } from './lock';
 import { savePuzzle, loadPuzzle, puzzleKey } from './puzzle-store';
@@ -90,7 +90,9 @@ async function replaceGonePosts(
 ): Promise<Served | null> {
   const { date } = puzzle;
   return withPickLock(deps, date, async () => {
-    const entry = findEntry(puzzle.answer, POOL);
+    // CURATED, not POOL: a community taken out of the answers since this
+    // puzzle was picked can still refill the day it already started.
+    const entry = findEntry(puzzle.answer, CURATED);
     // Top listings can lag behind a removal, so never reuse a gone post.
     const gone = new Set(puzzle.candidates.map((c) => c.postId));
     const rebuilt: Built = entry

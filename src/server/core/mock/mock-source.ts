@@ -3,7 +3,7 @@
  * `removePost` and `removeComment` simulate content deleted on Reddit.
  */
 import { normalizeSubreddit } from '../../../shared/game/rules';
-import { POOL, findEntry } from '../../../shared/pool';
+import { CURATED, findEntry } from '../../../shared/pool';
 import type { PoolEntry } from '../../../shared/pool';
 import type { PuzzleSource, SourcePost } from '../source';
 import { FIXTURE_NOW, FIXTURES } from './fixtures';
@@ -130,5 +130,5 @@ export const mockSource: PuzzleSource = createMockSource();
 
 /** The pool entries the fixtures cover, for picking puzzles in mock mode. */
 export const MOCK_POOL: readonly PoolEntry[] = FIXTURES.map((f) =>
-  findEntry(f.name, POOL)
+  findEntry(f.name, CURATED)
 ).filter((e): e is PoolEntry => e !== undefined);

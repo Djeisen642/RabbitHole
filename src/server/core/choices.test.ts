@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeSubreddit } from '../../shared/game/rules';
-import { POOL, findEntry } from '../../shared/pool';
+import { CURATED, POOL, findEntry } from '../../shared/pool';
 import { choiceOptions } from './choices';
 
 const base = {
@@ -12,7 +12,7 @@ const base = {
 };
 
 const categoryOf = (name: string): string | undefined =>
-  findEntry(name, POOL)?.category;
+  findEntry(name, CURATED)?.category;
 
 describe('choiceOptions', () => {
   it('returns the asked-for count, with the answer once and no repeats', () => {
@@ -80,7 +80,7 @@ describe('choiceOptions', () => {
     const others = choiceOptions({ ...base, count: 10 })
       .filter((o) => o !== 'Breadit')
       .map(normalizeSubreddit);
-    const entry = findEntry('Breadit', POOL);
+    const entry = findEntry('Breadit', CURATED);
     for (const alias of entry?.aliases ?? [])
       expect(others).not.toContain(normalizeSubreddit(alias));
   });

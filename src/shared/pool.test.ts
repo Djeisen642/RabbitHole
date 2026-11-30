@@ -17,9 +17,9 @@ import { POOL_TOPICS } from './pool-topics';
 import { TOP_SUBS } from './top-subs-data';
 
 describe('POOL', () => {
-  it('has about 420 communities with unique names and spellings', () => {
-    expect(POOL.length).toBeGreaterThanOrEqual(400);
-    expect(POOL.length).toBeLessThanOrEqual(450);
+  it('has about 340 communities with unique names and spellings', () => {
+    expect(POOL.length).toBeGreaterThanOrEqual(320);
+    expect(POOL.length).toBeLessThanOrEqual(370);
     const seen = new Map<string, string>();
     for (const entry of POOL) {
       for (const s of [entry.name, ...entry.aliases].map(normalizeSubreddit)) {
@@ -79,16 +79,19 @@ describe('POOL', () => {
   it('marks every country sub as news heavy, and only those', () => {
     for (const entry of POOL)
       expect(entry.newsHeavy === true).toBe(entry.category === 'country');
-    expect(POOL.filter((e) => e.category === 'country').length).toBe(20);
+    expect(POOL.filter((e) => e.category === 'country').length).toBe(15);
   });
 });
 
 describe('findEntry', () => {
   it('resolves names and aliases however they are typed', () => {
-    expect(findEntry('r/Breadit')?.name).toBe('Breadit');
-    expect(findEntry('  /r/breddit ')?.name).toBe('Breadit');
-    expect(findEntry('Mechanical Keyboards')?.name).toBe('MechanicalKeyboards');
-    expect(findEntry('Canadian')?.name).toBe('canada');
+    expect(findEntry('r/Breadit', CURATED)?.name).toBe('Breadit');
+    expect(findEntry('  /r/breddit ', CURATED)?.name).toBe('Breadit');
+    expect(findEntry('Mechanical Keyboards', CURATED)?.name).toBe(
+      'MechanicalKeyboards'
+    );
+    expect(findEntry('Canadian', CURATED)?.name).toBe('canada');
+    expect(findEntry('Irish')?.name).toBe('ireland');
     expect(findEntry('not-a-real-sub-xyz')).toBeUndefined();
     expect(findEntry('')).toBeUndefined();
   });
@@ -177,7 +180,8 @@ describe('suggest', () => {
   });
 
   it('knows when a topic only repeats a name', () => {
-    const entry = (name: string): PoolEntry => findEntry(name) as PoolEntry;
+    const entry = (name: string): PoolEntry =>
+      findEntry(name, CURATED) as PoolEntry;
     expect(restatesName('keyboards', entry('MechanicalKeyboards'))).toBe(true);
     expect(restatesName('runners', entry('running'))).toBe(true);
     expect(restatesName('go', entry('golang'))).toBe(true);

@@ -10,6 +10,7 @@ import {
   pickTopComment,
   pickTopPost,
   postProblem,
+  stripNameTags,
   subredditProblem,
 } from './filters';
 import type { PuzzleSource, SourcePost, SubredditFacts } from './source';
@@ -68,7 +69,7 @@ export async function checkSub(
     subscribers: facts?.subscribers ?? null,
     textPosts: posts.filter((p) => p.isSelf).length,
     goodPosts: good.length,
-    sampleTitles: good.slice(0, 3).map((p) => p.title),
+    sampleTitles: good.slice(0, 3).map((p) => stripNameTags(p.title, entry)),
   };
 }
 
@@ -125,8 +126,8 @@ export async function buildPuzzle(
       postId: post.id,
       commentId: topComment.id,
       post: {
-        title: post.title.trim(),
-        body: post.body.trim(),
+        title: stripNameTags(post.title, entry),
+        body: stripNameTags(post.body, entry),
         score: post.score,
         comments: post.comments,
         createdAt: post.createdAt,
