@@ -120,9 +120,7 @@ export const GUESS_ONLY_DATA: readonly PoolEntry[] = [
 
   // Life and stories
   g('life', 'AmItheAsshole', ['am i the asshole', 'aita']),
-  g('life', 'relationship_advice', ['relationship advice']),
   g('life', 'tifu'),
-  g('life', 'UnresolvedMysteries', ['unresolved mysteries']),
   g('life', 'malelivingspace', ['male living space']),
   g('life', 'InteriorDesign', ['interior design']),
   g('life', 'CozyPlaces', ['cozy places']),

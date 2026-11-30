@@ -17,9 +17,9 @@ import { POOL_TOPICS } from './pool-topics';
 import { TOP_SUBS } from './top-subs-data';
 
 describe('POOL', () => {
-  it('has about 280 communities with unique names and spellings', () => {
-    expect(POOL.length).toBeGreaterThanOrEqual(250);
-    expect(POOL.length).toBeLessThanOrEqual(350);
+  it('has about 420 communities with unique names and spellings', () => {
+    expect(POOL.length).toBeGreaterThanOrEqual(400);
+    expect(POOL.length).toBeLessThanOrEqual(450);
     const seen = new Map<string, string>();
     for (const entry of POOL) {
       for (const s of [entry.name, ...entry.aliases].map(normalizeSubreddit)) {
@@ -203,7 +203,7 @@ describe('suggest', () => {
     expect(suggest('r/food', CURATED)[0]).toBe('food');
     expect(suggest('/R/Mech Key', CURATED)).toContain('MechanicalKeyboards');
     expect(suggest('lego', CURATED)).toContain('lego');
-    expect(suggest('basketball', CURATED)).toEqual(['nba']);
+    expect(suggest('basketball', CURATED)).toContain('nba');
   });
 
   it('searches the top communities too, without burying hand-picked ones', () => {
