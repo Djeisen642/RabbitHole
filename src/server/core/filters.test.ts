@@ -13,6 +13,7 @@ import {
   looksLikeMeta,
   looksLikeNews,
   maskGiveaways,
+  decodeEntities,
   pickAbout,
   plainDescription,
   pickTopComment,
@@ -415,7 +416,43 @@ describe('plainDescription', () => {
   });
 });
 
+describe('decodeEntities', () => {
+  it('turns named and numeric codes back into characters', () => {
+    expect(decodeEntities('Post &raquo; Rules &amp; more &#39;hi&#39;')).toBe(
+      "Post » Rules & more 'hi'"
+    );
+    expect(decodeEntities('a&#x200B;b &mdash; &nbsp;c')).toBe(
+      'a\u200Bb \u2014  c'
+    );
+  });
+
+  it('decodes once and leaves unknown names alone', () => {
+    expect(decodeEntities('&amp;lt; &notathing;')).toBe('&lt; &notathing;');
+  });
+});
+
 describe('pickAbout', () => {
+  it('drops a menu of links in favor of the prose around it', () => {
+    expect(
+      pickAbout(
+        'Bakers share loaves and crumb shots here.\n\n' +
+          '[Rules &raquo;](https://x.test/r) | [Wiki](https://x.test/w)\n' +
+          '* [r/Breadit Night Mode](https://x.test/n)',
+        breadit
+      )
+    ).toBe('Bakers share loaves and crumb shots here.');
+  });
+
+  it('falls back to link labels when the sidebar is only links', () => {
+    expect(
+      pickAbout(
+        '* [Sourdough starter guide](https://x.test/s)\n' +
+          '* [Kneading and shaping basics](https://x.test/k)',
+        breadit
+      )
+    ).toBe('Sourdough starter guide Kneading and shaping basics');
+  });
+
   it('masks the answer in a cleaned description', () => {
     expect(
       pickAbout(
