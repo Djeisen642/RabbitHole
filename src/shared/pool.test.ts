@@ -79,7 +79,7 @@ describe('POOL', () => {
   it('marks every country sub as news heavy, and only those', () => {
     for (const entry of POOL)
       expect(entry.newsHeavy === true).toBe(entry.category === 'country');
-    expect(POOL.filter((e) => e.category === 'country').length).toBe(15);
+    expect(POOL.filter((e) => e.category === 'country').length).toBe(13);
   });
 });
 
