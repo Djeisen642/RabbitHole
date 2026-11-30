@@ -15,6 +15,7 @@ import type { PuzzleDate } from '../../shared/game/day';
 import { normalizeSubreddit } from '../../shared/game/rules';
 import type { PostCard } from '../../shared/api';
 import type { Deps } from './deps';
+import { decodeEntities } from './filters';
 import { secondsToKeep } from './keep';
 import {
   asBoolean,
@@ -159,8 +160,14 @@ function parseCandidate(value: unknown): StoredCandidate | null {
   return {
     postId,
     commentId,
-    post: { title, body, score, comments, createdAt },
-    topComment: { body: commentBody, score: commentScore },
+    post: {
+      title: decodeEntities(title),
+      body: decodeEntities(body),
+      score,
+      comments,
+      createdAt,
+    },
+    topComment: { body: decodeEntities(commentBody), score: commentScore },
     postAuthor: asString(c?.postAuthor),
     commentAuthor: asString(c?.commentAuthor),
   };
@@ -188,7 +195,11 @@ export function parseStoredPuzzle(json: string): StoredPuzzle | null {
   const topPost =
     topTitle === null || topScore === null || topCreated === null
       ? null
-      : { title: topTitle, score: topScore, createdAt: topCreated };
+      : {
+          title: decodeEntities(topTitle),
+          score: topScore,
+          createdAt: topCreated,
+        };
   const rawCandidates = Array.isArray(p?.candidates) ? p.candidates : [];
   const candidates = rawCandidates
     .map(parseCandidate)
@@ -210,7 +221,9 @@ export function parseStoredPuzzle(json: string): StoredPuzzle | null {
     answer,
     hasCustomIcon,
     candidates,
-    about,
+    // Text is stored as Reddit sent it; codes like "&raquo;" are decoded
+    // here, so puzzles stored before decoding existed show cleanly too.
+    about: decodeEntities(about),
     jargon,
     stats: { subscribers, createdYear },
     topPost,
