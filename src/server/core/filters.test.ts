@@ -114,13 +114,25 @@ describe('stripNameTags', () => {
       'Why is the sky blue?'
     );
     expect(stripNameTags('eli5 - how do magnets work', eli5)).toBe(
-      'how do magnets work'
+      'How do magnets work'
     );
     expect(stripNameTags('[TOMT][SONG] A 90s song about rain', tomt)).toBe(
       '[SONG] A 90s song about rain'
     );
     expect(stripNameTags('(YSK) Your tires go bad with age', ysk)).toBe(
       'Your tires go bad with age'
+    );
+  });
+
+  it('drops an all-caps tag followed by only a comma or a space', () => {
+    expect(
+      stripNameTags('ELI5, how do genetics tests tell twins apart?', eli5)
+    ).toBe('How do genetics tests tell twins apart?');
+    expect(stripNameTags('ELI5 why is the sky blue?', eli5)).toBe(
+      'Why is the sky blue?'
+    );
+    expect(stripNameTags('Tea, coffee or both?', tea)).toBe(
+      'Tea, coffee or both?'
     );
   });
 
