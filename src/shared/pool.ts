@@ -64,9 +64,20 @@ export const CURATED: readonly PoolEntry[] = [...POOL, ...GUESS_ONLY_DATA];
  * suggestions. Kept out of the top list here and when it is generated.
  */
 export const BLOCKED_SUBS: readonly string[] = [
+  'anime_titties',
+  'BDSMAdvice',
+  'CamGirlProblems',
+  'DeadBedrooms',
   'fightporn',
+  'gentlemanboners',
+  'Indiangirlsontinder',
+  'masskillers',
+  'okbuddyretard',
   'onlyfansadvice',
+  'researchchemicals',
+  'Semenretention',
   'sex',
+  'traaaaaaannnnnnnnnns2',
 ];
 
 /**
