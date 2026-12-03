@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { RoundResult } from '../../shared/api';
 import { copyText } from '../lib/clipboard';
+import { fitFontSize, nameParts } from '../lib/format';
 import { onReddit, toast, visit } from '../lib/platform';
 
 /** End of round: the answer, the score, what others guessed, and the comments. */
@@ -24,12 +25,7 @@ export function Result({
     <section className="rh-result">
       <div className="rh-result-head">
         <div>
-          {/* Focusable so focus can land here when the round ends. */}
-          <h2 tabIndex={-1}>
-            <span className="rh-sr-only">It was </span>
-            <b>r/</b>
-            {result.answer}
-          </h2>
+          <AnswerTitle name={result.answer} />
           <p className="rh-result-line">{headline}</p>
         </div>
         {result.avatarUrl ? (
@@ -68,6 +64,61 @@ export function Result({
   );
 }
 
+const TITLE_MAX = 26;
+const TITLE_MIN = 16;
+
+/**
+ * The answer as the card's title. A long name shrinks to fit on one line
+ * rather than breaking mid-word (r/hypotheticalsituation used to split into
+ * "hypothetical / situation", which reads as another name). Only if it is
+ * still too wide at the smallest size does it wrap, and then only after an
+ * underscore, or anywhere as a last resort.
+ */
+function AnswerTitle({ name }: { name: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let lastWidth = -1;
+    const fit = (): void => {
+      const width = el.clientWidth;
+      if (width === lastWidth) return;
+      lastWidth = width;
+      el.style.whiteSpace = 'nowrap';
+      el.style.fontSize = `${TITLE_MAX}px`;
+      const size = fitFontSize(el.scrollWidth, width, TITLE_MAX, TITLE_MIN);
+      el.style.fontSize = `${size}px`;
+      el.style.whiteSpace = el.scrollWidth > width ? '' : 'nowrap';
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    // The display font may arrive after the first fit and change the width.
+    void document.fonts.ready.then(() => {
+      lastWidth = -1;
+      fit();
+    });
+    return () => {
+      observer.disconnect();
+    };
+  }, [name]);
+
+  return (
+    // Focusable so focus can land here when the round ends.
+    <h2 ref={ref} tabIndex={-1}>
+      <span className="rh-sr-only">It was </span>
+      <b>r/</b>
+      {nameParts(name).map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 ? <wbr /> : null}
+          {part}
+        </Fragment>
+      ))}
+    </h2>
+  );
+}
+
 /**
  * Who wrote today's post and its top comment, linked back to both, so the
  * people whose words made the puzzle get the credit.
@@ -77,20 +128,29 @@ function Credit({ credit }: { credit: NonNullable<RoundResult['credit']> }) {
   return (
     <p className="rh-credit rh-muted">
       From{' '}
-      <OutLink url={credit.postUrl}>
-        {postAuthor ? `a post by u/${postAuthor}` : 'today’s post'}
-      </OutLink>
+      {/* Each link is kept on one line with the punctuation after it, so a
+          comma or period can't wrap onto a line of its own. On Reddit the
+          links are buttons, which the browser may break after. */}
+      <span className="rh-nobreak">
+        <OutLink url={credit.postUrl}>
+          {postAuthor ? `a post by u/${postAuthor}` : 'today’s post'}
+        </OutLink>
+        {commentUrl ? ',' : '.'}
+      </span>
       {commentUrl ? (
         <>
-          , with{' '}
-          <OutLink url={commentUrl}>
-            {commentAuthor
-              ? `the top comment by u/${commentAuthor}`
-              : 'its top comment'}
-          </OutLink>
+          {' '}
+          with{' '}
+          <span className="rh-nobreak">
+            <OutLink url={commentUrl}>
+              {commentAuthor
+                ? `the top comment by u/${commentAuthor}`
+                : 'its top comment'}
+            </OutLink>
+            .
+          </span>
         </>
       ) : null}
-      .
     </p>
   );
 }
