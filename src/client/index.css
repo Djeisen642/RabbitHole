@@ -777,11 +777,21 @@ body {
   box-shadow: 3px 3px 0 var(--soil);
   padding: 12px 14px 14px;
   min-width: 0;
+  /* One column that never grows to fit its contents, so a title measured on
+     one line can't widen the card past the screen. */
+  grid-template-columns: minmax(0, 1fr);
 }
 .rh-result h2 {
   margin: 0;
   font: 600 26px/1.1 var(--display);
   overflow-wrap: anywhere;
+}
+/* Set while the title fits on one line, and while it is being measured. */
+.rh-result h2.rh-fit-measure {
+  white-space: nowrap;
+}
+.rh-result h2.rh-fit-measure wbr {
+  display: none;
 }
 .rh-result h2 b {
   color: var(--accent);
