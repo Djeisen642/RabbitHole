@@ -794,6 +794,9 @@ body {
   gap: 10px;
 }
 .rh-result-head > div {
+  /* Takes the width beside the avatar whatever the title's length, so the
+     title can be measured against it and shrunk to fit. */
+  flex: 1;
   min-width: 0;
 }
 /* Snoovatars are tall, transparent full-body images. */
@@ -820,6 +823,12 @@ body {
   font-size: 14px;
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+.rh-nobreak {
+  white-space: nowrap;
+}
+.rh-nobreak .rh-link {
+  white-space: normal;
 }
 .rh-credit .rh-link {
   font-weight: 600;

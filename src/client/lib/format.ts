@@ -38,3 +38,31 @@ export function streakLabel(
   const { current } = puzzle.streak;
   return current > 0 ? `${current} day streak` : null;
 }
+
+/**
+ * The font size that fits text measured `textWidth` wide at `max` px into
+ * `available` px on one line. Text width scales with font size, so one
+ * measurement is enough. Rounded down to a whole pixel and kept within
+ * min..max; at `min` the text may still be too wide, and the caller lets it
+ * wrap.
+ */
+export function fitFontSize(
+  textWidth: number,
+  available: number,
+  max: number,
+  min: number
+): number {
+  if (textWidth <= available || textWidth <= 0) return max;
+  return Math.max(
+    min,
+    Math.min(max, Math.floor((max * available) / textWidth))
+  );
+}
+
+/**
+ * A community name split so a line can only break after an underscore,
+ * never in the middle of a word.
+ */
+export function nameParts(name: string): string[] {
+  return name.split(/(?<=_)(?=.)/);
+}
