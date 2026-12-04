@@ -65,7 +65,9 @@ export function Result({
 }
 
 const TITLE_MAX = 26;
-const TITLE_MIN = 16;
+// Small enough that the longest community name Reddit allows (21 letters)
+// fits beside the avatar on a 320px phone.
+const TITLE_MIN = 14;
 
 /**
  * The answer as the card's title. A long name shrinks to fit on one line
@@ -81,26 +83,35 @@ function AnswerTitle({ name }: { name: string }) {
     const el = ref.current;
     if (!el) return;
     let lastWidth = -1;
-    const fit = (): void => {
+    const fit = (force: boolean): void => {
+      // The card keeps the title's width whatever its contents (see
+      // .rh-result), so it can be read before anything changes.
       const width = el.clientWidth;
-      if (width === lastWidth) return;
+      if (width <= 0 || (!force && width === lastWidth)) return;
       lastWidth = width;
-      el.style.whiteSpace = 'nowrap';
+      // Measure on one line with the underscore breaks switched off: the
+      // browser still breaks at a <wbr> under nowrap, which made a long name
+      // look as if it fitted at full size.
+      el.classList.add('rh-fit-measure');
       el.style.fontSize = `${TITLE_MAX}px`;
       const size = fitFontSize(el.scrollWidth, width, TITLE_MAX, TITLE_MIN);
       el.style.fontSize = `${size}px`;
-      el.style.whiteSpace = el.scrollWidth > width ? '' : 'nowrap';
+      el.classList.toggle('rh-fit-measure', el.scrollWidth <= width);
     };
-    fit();
-    const observer = new ResizeObserver(fit);
+    const refit = (): void => {
+      fit(true);
+    };
+    fit(true);
+    const observer = new ResizeObserver(() => {
+      fit(false);
+    });
     observer.observe(el);
     // The display font may arrive after the first fit and change the width.
-    void document.fonts.ready.then(() => {
-      lastWidth = -1;
-      fit();
-    });
+    void document.fonts.ready.then(refit);
+    document.fonts.addEventListener('loadingdone', refit);
     return () => {
       observer.disconnect();
+      document.fonts.removeEventListener('loadingdone', refit);
     };
   }, [name]);
 
@@ -129,8 +140,7 @@ function Credit({ credit }: { credit: NonNullable<RoundResult['credit']> }) {
     <p className="rh-credit rh-muted">
       From{' '}
       {/* Each link is kept on one line with the punctuation after it, so a
-          comma or period can't wrap onto a line of its own. On Reddit the
-          links are buttons, which the browser may break after. */}
+          comma or period can't wrap onto a line of its own. */}
       <span className="rh-nobreak">
         <OutLink url={credit.postUrl}>
           {postAuthor ? `a post by u/${postAuthor}` : 'today’s post'}
@@ -166,7 +176,10 @@ function CommentsLink({ url }: { url: string }) {
 
 /**
  * A link out of the game. Inside Reddit's webview a plain link can't leave
- * the post, so it navigates through Devvit instead.
+ * the post, so there a click navigates through Devvit instead. It stays an
+ * <a> either way (not a <button>): a button is laid out as one box, so a
+ * credit link that wraps pushed the comma or period after it to the far
+ * right of the card.
  */
 function OutLink({
   url,
@@ -178,18 +191,18 @@ function OutLink({
   children: ReactNode;
 }) {
   const classes = className ? `rh-link ${className}` : 'rh-link';
-  return onReddit ? (
-    <button
-      type="button"
+  return (
+    <a
       className={classes}
-      onClick={() => {
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => {
+        if (!onReddit) return;
+        event.preventDefault();
         visit(url);
       }}
     >
-      {children}
-    </button>
-  ) : (
-    <a className={classes} href={url} target="_blank" rel="noopener noreferrer">
       {children}
     </a>
   );
