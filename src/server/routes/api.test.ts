@@ -198,6 +198,8 @@ describe('a full round', () => {
       commentUrl:
         'https://www.reddit.com/r/Breadit/comments/mockbr1/_/mockbr1c1/',
       commentAuthor: 'example_user_1',
+      topPostUrl: 'https://www.reddit.com/r/Breadit/comments/mockbr6/',
+      topPostAuthor: 'example_poster',
     });
     expect(result.wrongGuesses.map((w) => w.name).sort()).toEqual([
       'AskBaking',

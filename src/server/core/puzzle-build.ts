@@ -159,11 +159,12 @@ export async function buildPuzzle(
   const allTime = await source
     .topPosts(entry.name, 'all', ALL_TIME_POST_LIMIT)
     .catch(() => []);
-  const topPost = pickTopPost(
+  const top = pickTopPost(
     allTime,
     entry,
     new Set(candidates.map((c) => c.postId))
   );
+  const topPost = top ? { ...top, author: credited(top.author) } : null;
 
   return {
     puzzle: {

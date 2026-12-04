@@ -108,7 +108,13 @@ export function puzzleView(args: {
           }),
           avatarUrl,
           postUrl,
-          credit: ownPuzzle ? credit(round.answer, candidate) : null,
+          credit: ownPuzzle
+            ? credit(
+                round.answer,
+                candidate,
+                round.clues.includes('topPost') ? puzzle.topPost : null
+              )
+            : null,
         }
       : null;
   return {
@@ -133,10 +139,14 @@ export function puzzleView(args: {
   };
 }
 
-/** Links back to the post and comment the round was built from. */
+/**
+ * Links back to the post and comment the round was built from, and to the
+ * community's all-time top post when the round showed it as a clue.
+ */
 function credit(
   answer: string,
-  candidate: StoredCandidate
+  candidate: StoredCandidate,
+  topPost: StoredPuzzle['topPost']
 ): RoundResult['credit'] {
   return {
     postUrl: postLink(answer, candidate.postId),
@@ -145,6 +155,8 @@ function credit(
       ? commentLink(answer, candidate.postId, candidate.commentId)
       : null,
     commentAuthor: candidate.commentAuthor,
+    topPostUrl: topPost?.id ? postLink(answer, topPost.id) : null,
+    topPostAuthor: topPost?.id ? topPost.author : null,
   };
 }
 
@@ -162,8 +174,14 @@ export function clueView(
     case 'jargon':
       return { kind, words: puzzle.jargon };
     case 'topPost':
+      // Only what the clue shows: who wrote it waits for the credit line.
       return puzzle.topPost
-        ? { kind, ...puzzle.topPost }
+        ? {
+            kind,
+            title: puzzle.topPost.title,
+            score: puzzle.topPost.score,
+            createdAt: puzzle.topPost.createdAt,
+          }
         : { kind: 'stats', ...puzzle.stats };
     case 'stats':
       return { kind, ...puzzle.stats };

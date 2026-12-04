@@ -140,6 +140,14 @@ describe('buildPuzzle', () => {
     expect(top?.title).not.toMatch(/breadit/i);
     const shown = built.puzzle.candidates.map((c) => c.post.title);
     expect(shown).not.toContain(top?.title);
+    // Who wrote it is kept for the credit line, never sent with the clue.
+    const candidate = built.puzzle.candidates[0];
+    if (!candidate) throw new Error('no candidate');
+    expect(
+      Object.keys(
+        clueView('topPost', { date: '2026-11-25', ...built.puzzle }, candidate)
+      ).sort()
+    ).toEqual(['createdAt', 'kind', 'score', 'title']);
   });
 
   it('still builds, with no top post, when the all-time read fails', async () => {
@@ -185,6 +193,8 @@ describe('buildPuzzle', () => {
     if (!('puzzle' in built)) throw new Error(built.problem);
     expect(built.puzzle.candidates[0]?.postAuthor).toBeNull();
     expect(built.puzzle.candidates[0]?.commentAuthor).toBe('example_user_1');
+    expect(built.puzzle.topPost?.author).toBeNull();
+    expect(built.puzzle.topPost?.id).not.toBeNull();
 
     const old = {
       ...built.puzzle,
@@ -196,6 +206,20 @@ describe('buildPuzzle', () => {
     const parsed = parseStoredPuzzle(JSON.stringify(old));
     expect(parsed?.candidates[0]?.postAuthor).toBeNull();
     expect(parsed?.candidates[0]?.commentAuthor).toBeNull();
+
+    // A top post stored before its id and author were kept still shows as
+    // a clue, with nothing to credit.
+    const top = built.puzzle.topPost;
+    if (!top) throw new Error('no top post');
+    const { id: _i, author: _a, ...oldTop } = top;
+    const parsedTop = parseStoredPuzzle(
+      JSON.stringify({ ...old, topPost: oldTop })
+    )?.topPost;
+    expect(parsedTop).toMatchObject({
+      title: top.title,
+      id: null,
+      author: null,
+    });
   });
 
   it('leaves the founding year out when Reddit gives no date', async () => {

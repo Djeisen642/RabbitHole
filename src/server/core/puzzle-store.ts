@@ -62,9 +62,17 @@ export type StoredPuzzle = {
   /**
    * The community's top post of all time (title masked), shown as the
    * fourth clue. Null when none was usable, or for puzzles made before
-   * this clue existed; those rounds show the stats clue instead.
+   * this clue existed; those rounds show the stats clue instead. id and
+   * author credit it once the round ends; both are null for puzzles stored
+   * before they were kept, and author is null for a deleted account.
    */
-  topPost: { title: string; score: number; createdAt: number } | null;
+  topPost: {
+    title: string;
+    score: number;
+    createdAt: number;
+    id: string | null;
+    author: string | null;
+  } | null;
   iconUrl: string | null;
 };
 
@@ -199,6 +207,8 @@ export function parseStoredPuzzle(json: string): StoredPuzzle | null {
           title: decodeEntities(topTitle),
           score: topScore,
           createdAt: topCreated,
+          id: asString(rawTop?.id),
+          author: asString(rawTop?.author),
         };
   const rawCandidates = Array.isArray(p?.candidates) ? p.candidates : [];
   const candidates = rawCandidates

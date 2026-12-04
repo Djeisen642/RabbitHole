@@ -135,32 +135,46 @@ function AnswerTitle({ name }: { name: string }) {
  * people whose words made the puzzle get the credit.
  */
 function Credit({ credit }: { credit: NonNullable<RoundResult['credit']> }) {
-  const { postAuthor, commentAuthor, commentUrl } = credit;
+  const { postAuthor, commentAuthor, commentUrl, topPostUrl, topPostAuthor } =
+    credit;
+  // Each link is kept on one line with the punctuation after it, so a comma
+  // or period can't wrap onto a line of its own.
+  const parts: { url: string; label: string }[] = [
+    {
+      url: credit.postUrl,
+      label: postAuthor ? `a post by u/${postAuthor}` : 'today’s post',
+    },
+  ];
+  if (commentUrl)
+    parts.push({
+      url: commentUrl,
+      label: commentAuthor
+        ? `the top comment by u/${commentAuthor}`
+        : 'its top comment',
+    });
+  if (topPostUrl)
+    parts.push({
+      url: topPostUrl,
+      label: topPostAuthor
+        ? `the all-time top post by u/${topPostAuthor}`
+        : 'the all-time top post',
+    });
   return (
     <p className="rh-credit rh-muted">
       From{' '}
-      {/* Each link is kept on one line with the punctuation after it, so a
-          comma or period can't wrap onto a line of its own. */}
-      <span className="rh-nobreak">
-        <OutLink url={credit.postUrl}>
-          {postAuthor ? `a post by u/${postAuthor}` : 'today’s post'}
-        </OutLink>
-        {commentUrl ? ',' : '.'}
-      </span>
-      {commentUrl ? (
-        <>
-          {' '}
-          with{' '}
+      {parts.map((part, i) => (
+        <Fragment key={part.url}>
+          {i === 0
+            ? null
+            : i === parts.length - 1 && i > 1
+              ? ' and '
+              : ' with '}
           <span className="rh-nobreak">
-            <OutLink url={commentUrl}>
-              {commentAuthor
-                ? `the top comment by u/${commentAuthor}`
-                : 'its top comment'}
-            </OutLink>
-            .
+            <OutLink url={part.url}>{part.label}</OutLink>
+            {i === parts.length - 1 ? '.' : ','}
           </span>
-        </>
-      ) : null}
+        </Fragment>
+      ))}
     </p>
   );
 }

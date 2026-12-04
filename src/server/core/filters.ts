@@ -308,7 +308,13 @@ export function pickTopPost(
   posts: readonly SourcePost[],
   entry: PoolEntry,
   exclude: ReadonlySet<string> = new Set()
-): { title: string; score: number; createdAt: number } | null {
+): {
+  title: string;
+  score: number;
+  createdAt: number;
+  id: string;
+  author: string;
+} | null {
   for (const post of posts) {
     const title = stripNameTags(post.title, entry);
     if (exclude.has(post.id)) continue;
@@ -320,7 +326,13 @@ export function pickTopPost(
     if (entry.newsHeavy && looksLikeNews(title, post.flair)) continue;
     const masked = maskGiveaways(title, entry);
     if (containsGiveaway(masked, entry)) continue;
-    return { title: masked, score: post.score, createdAt: post.createdAt };
+    return {
+      title: masked,
+      score: post.score,
+      createdAt: post.createdAt,
+      id: post.id,
+      author: post.author,
+    };
   }
   return null;
 }
