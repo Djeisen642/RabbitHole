@@ -557,6 +557,8 @@ describe('pickTopPost', () => {
       title: 'My third loaf finally has an open crumb',
       score: 90_000,
       createdAt: 0,
+      id: 't3_img',
+      author: 'example_poster',
     });
   });
 

@@ -62,6 +62,12 @@ export type RoundResult = {
     postAuthor: string | null;
     commentUrl: string | null;
     commentAuthor: string | null;
+    /**
+     * The community's all-time top post, when the round showed it as a
+     * clue; null otherwise, and for puzzles stored before it was kept.
+     */
+    topPostUrl: string | null;
+    topPostAuthor: string | null;
   } | null;
 };
 
