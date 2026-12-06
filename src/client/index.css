@@ -743,12 +743,6 @@ body {
   background: var(--card);
   color: var(--ink);
 }
-.rh-ellipsis {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .rh-button:focus-visible,
 .rh-input:focus-visible,
 .rh-link:focus-visible {

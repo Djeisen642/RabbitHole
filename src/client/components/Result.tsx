@@ -257,6 +257,9 @@ export function ResultActions({ result }: { result: RoundResult }) {
     }
   }
 
+  // Long names don't fit a half-width button on a phone, and the answer is
+  // already shown above, so the button says "Visit sub".
+  const visitLabel = `Visit r/${result.answer}`;
   return (
     <div className="rh-result-actions">
       {copy === 'failed' ? (
@@ -275,11 +278,12 @@ export function ResultActions({ result }: { result: RoundResult }) {
         <button
           type="button"
           className="rh-button"
+          aria-label={visitLabel}
           onClick={() => {
             visit(result.visitUrl);
           }}
         >
-          <span className="rh-ellipsis">Visit r/{result.answer}</span>
+          Visit sub
         </button>
       ) : (
         <a
@@ -287,8 +291,9 @@ export function ResultActions({ result }: { result: RoundResult }) {
           href={result.visitUrl}
           target="_blank"
           rel="noopener noreferrer"
+          aria-label={visitLabel}
         >
-          <span className="rh-ellipsis">Visit r/{result.answer}</span>
+          Visit sub
         </a>
       )}
       <button
