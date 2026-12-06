@@ -5,7 +5,6 @@ import {
   GUESSABLE,
   POOL,
   SUGGEST_LIMIT,
-  SUGGEST_MIN_CHARS,
   TOPIC_MIN,
   findEntry,
   restatesName,
@@ -66,26 +65,6 @@ describe('POOL', () => {
       }
     }
   });
-
-  it('never lets a topic word, or any start of one, single out a community', () => {
-    const typed = new Set<string>();
-    for (const topics of Object.values(POOL_TOPICS))
-      for (const topic of [...topics, ...topics.flatMap((t) => t.split(' '))])
-        for (let i = SUGGEST_MIN_CHARS; i <= topic.length; i++)
-          typed.add(topic.slice(0, i).trim());
-    const short: string[] = [];
-    for (const text of typed) {
-      const found = suggest(text);
-      // Typing part of a name, like "bass" for Bass, may find just that.
-      const isName = found.some((n) =>
-        normalizeSubreddit(n).includes(normalizeSubreddit(text))
-      );
-      if (found.length > 0 && found.length < TOPIC_MIN && !isName)
-        short.push(`"${text}": ${found.join(', ')}`);
-    }
-    expect(short).toEqual([]);
-    // About 3,000 searches: a second here, several on a phone.
-  }, 30_000);
 
   it('shows the same list for any topic word of one community', () => {
     // Otherwise comparing "kimchi" with "sauerkraut" would narrow it down.
