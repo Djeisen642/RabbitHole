@@ -40,6 +40,8 @@ export type WrongGuessBar = {
 
 export type RoundResult = {
   answer: string;
+  /** What a cryptic name means and who the community is for, or null. */
+  meaning: string | null;
   /** Every clue of the round, in reveal order. */
   clues: ClueView[];
   /** Clues used to solve, or null if the round was failed. */

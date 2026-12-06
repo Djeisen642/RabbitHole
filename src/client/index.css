@@ -828,6 +828,11 @@ body {
 .rh-result-line {
   margin: 4px 0 0;
 }
+.rh-meaning {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
 .rh-credit {
   margin: 0;
   font-size: 14px;

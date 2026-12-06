@@ -26,6 +26,9 @@ export function Result({
       <div className="rh-result-head">
         <div>
           <AnswerTitle name={result.answer} />
+          {result.meaning ? (
+            <p className="rh-meaning rh-muted">{result.meaning}</p>
+          ) : null}
           <p className="rh-result-line">{headline}</p>
         </div>
         {result.avatarUrl ? (
