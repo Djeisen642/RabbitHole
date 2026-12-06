@@ -3,7 +3,9 @@ import {
   PET_COOLDOWN_MS,
   QUIET_MS,
   SCRATCH_CHANCE,
+  FUMBLE_CHANCE,
   canPet,
+  fumbles,
   idleMove,
   inHoleAfter,
   movePlays,
@@ -11,7 +13,7 @@ import {
 import type { MoveName } from './moves';
 import { POSES, SCRATCH_STROKE, peekPose } from './poses';
 import { bunnyPath } from './shape';
-import { bunnyPoints, diveTracks, threadPath } from './thread';
+import { bunnyPoints, diveTracks, fumbleTrack, threadPath } from './thread';
 
 describe('the bunny', () => {
   it('is one continuous line in every pose', () => {
@@ -45,6 +47,25 @@ describe('the bunny', () => {
     // Waiting in the hole, all of it is below ground, where the stage clips.
     const hidden = bunnyPoints(peekPose(spot, hole, 170, 0), [spot.x, 170]);
     expect(Math.min(...hidden.map((q) => q[1]))).toBeGreaterThan(170);
+  });
+
+  it('after a loss, can heap up on the hole instead of going in', () => {
+    const hole = { cx: 206, cy: 171, rx: 40, ry: 10 };
+    const { len, track } = fumbleTrack({ x: 92, facing: 1 }, hole, 170);
+    const heap = threadPath(track, track.total - len, len, 120);
+    const pts = [...heap.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [
+      Number(m[1]),
+      Number(m[2]),
+    ]);
+    // The whole line sits on the mouth: above ground, over the hole.
+    for (const [x, y] of pts) {
+      expect(y).toBeLessThan(173);
+      expect(Math.abs((x ?? 0) - hole.cx)).toBeLessThan(hole.rx + 6);
+    }
+    expect(fumbles(true, false, 0)).toBe(true);
+    expect(fumbles(true, false, FUMBLE_CHANCE)).toBe(false);
+    expect(fumbles(false, false, 0)).toBe(false);
+    expect(fumbles(true, true, 0)).toBe(false);
   });
 
   it('scratches its ear as one line with the foot up by the ear', () => {

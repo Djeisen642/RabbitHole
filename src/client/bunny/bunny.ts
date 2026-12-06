@@ -11,6 +11,7 @@ import { POSES, SCRATCH_STROKE, peekPose, PEEK_EYES } from './poses';
 import {
   travelTrack,
   diveTracks,
+  fumbleTrack,
   threadPath,
   slideMs,
   threadPoints,
@@ -23,6 +24,7 @@ import {
   ease,
   idleMove,
   canPet,
+  fumbles,
   movePlays,
   inHoleAfter,
 } from './moves';
@@ -48,9 +50,11 @@ export type BunnyControls = {
   play(name: MoveName): Promise<void>;
   /** Unravel and wind up again at stage x, facing the hole unless told. */
   travel(x: number, facing?: number): Promise<void>;
-  /** A tap: perks up, or peeks out of the hole and ducks back. Resolves
-   * false when the tap was ignored (mid-move or cooling down). */
-  pet(): Promise<boolean>;
+  /** A tap: perks up, or peeks out of the hole and ducks back. After a lost
+   * round (`lost`) it sometimes tries to dive and ends up in a heap on the
+   * hole instead. Resolves false when the tap was ignored (mid-move or
+   * cooling down). */
+  pet(lost?: boolean): Promise<boolean>;
   /** Put it down the hole at once, with no dive. */
   hide(): void;
   inHole(): boolean;
@@ -316,8 +320,36 @@ export function createBunny(
     render();
   }
 
+  // After a loss: it leaps high and comes straight down at the hole, but the
+  // line heaps up on the mouth in a tangle. A beat, then it winds back out of
+  // the heap into the bunny, which shakes its ears as if nothing happened.
+  async function fumble(m: number): Promise<void> {
+    await to(POSES.crouch, 130, 'out');
+    if (!alive(m)) return;
+    const { len, track } = fumbleTrack(spot, hole, ground, pose);
+    const heaped = track.total - len;
+    await slide(track, len, 0, heaped, 'snapIn', DIVE_MS.pour + 200);
+    if (!alive(m)) return;
+    await wait(700);
+    if (!alive(m)) return;
+    await slide(track, len, heaped, 0, 'glide', 1100);
+    if (!alive(m)) return;
+    render();
+    await to({ earB: 14, earF: -10 }, 80, 'out');
+    if (!alive(m)) return;
+    await to({ earB: -8, earF: 12 }, 90, 'inOut');
+    if (!alive(m)) return;
+    await to({ earB: 3, earF: -3 }, 80, 'inOut');
+    if (!alive(m)) return;
+    await to({}, 140, 'out');
+  }
+
   // A tap. Reduced motion fades to the pose and back, like travel and dive.
-  async function petMove(m: number): Promise<void> {
+  async function petMove(m: number, lost: boolean): Promise<void> {
+    if (!reduced && fumbles(lost, inHole, Math.random())) {
+      await fumble(m);
+      return;
+    }
     if (reduced) {
       await fadeSwap(() => {
         pose = inHole ? peek(1) : { ...REST, ...POSES.perk };
@@ -521,11 +553,11 @@ export function createBunny(
       const target: Spot = facing ? { x, facing } : faceHole(x);
       return run((m) => goTo(target, m));
     },
-    async pet() {
+    async pet(lost = false) {
       if (destroyed || !canPet(performance.now(), petReadyAt, busy))
         return false;
       lastAction = performance.now();
-      await run(petMove);
+      await run((m) => petMove(m, lost));
       petReadyAt = performance.now() + PET_COOLDOWN_MS;
       return true;
     },

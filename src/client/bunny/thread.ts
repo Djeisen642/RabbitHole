@@ -201,6 +201,61 @@ export function diveTracks(
   };
 }
 
+// The track for a dive that doesn't take (after a lost round): the line
+// leaps high and drops straight at the hole, as if diving in for real, then
+// heaps up in a tangle on the mouth instead of going down. Sliding back along the same track winds it
+// into the bunny again.
+export function fumbleTrack(
+  spot: Spot,
+  hole: Hole,
+  ground: number,
+  pose: Partial<Pose> = REST
+): { len: number; track: Track } {
+  const A = bunnyPoints(pose, [spot.x, ground], spot.facing);
+  const len = measure(A).total;
+  const hx = hole.cx;
+  // Loops that wander as they go round, like dropped yarn piling up on the
+  // hole: each one a little higher and rounder than the last, tipped this
+  // way and that, the centre drifting. Long enough to hold the whole line,
+  // with a little spare.
+  const loopAt = (a: number): Vec => {
+    const turns = Math.min(a / (2 * Math.PI), 8);
+    const cx = hx + 8 * Math.sin(a * 0.29);
+    const cy = ground - 8 - 1.7 * turns + 2.5 * Math.sin(a * 0.53);
+    const rx = 24 + 8 * Math.sin(a * 0.31 + 1);
+    const ry = 4.5 + 0.8 * turns + 2 * Math.sin(a * 0.41);
+    const tip = 0.35 * Math.sin(a * 0.17);
+    const ex = rx * Math.cos(a);
+    const ey = ry * Math.sin(a);
+    return [
+      cx + ex * Math.cos(tip) - ey * Math.sin(tip),
+      cy + ex * Math.sin(tip) + ey * Math.cos(tip),
+    ];
+  };
+  const heap: Vec[] = [loopAt(0)];
+  let length = 0;
+  for (let a = 0.08; length < len * 1.02 && a < 200; a += 0.08) {
+    const q = loopAt(a);
+    const p = at(heap, -1);
+    length += Math.hypot(q[0] - p[0], q[1] - p[1]);
+    heap.push(q);
+  }
+  const out = exitOf(A);
+  // A big leap: up well above the dive's arc, over the top and straight down
+  // at the hole, so the heap reads as a crash landing, not a shuffle over.
+  const over = through([
+    out.at,
+    along(out.at, out.dir, 24),
+    [lerp(out.at[0], hx, 0.4), ground - 96],
+    [hx - 10, ground - 128],
+    [hx, ground - 108],
+    [hx, ground - 40],
+    [hx, ground - 16],
+    at(heap, 0),
+  ]);
+  return { len, track: join(A, ripple(over, 2, 44), heap) };
+}
+
 // The `d` of a thread `len` long whose back end sits `d` along the track,
 // drawn through `n` points.
 export function threadPath(

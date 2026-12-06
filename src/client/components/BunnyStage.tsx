@@ -18,10 +18,13 @@ export function BunnyStage({
   onReady,
   ready,
   inHole,
+  lost = false,
 }: {
   onReady: (controls: BunnyControls | null) => void;
   ready: boolean;
   inHole: boolean;
+  /** The round was lost: a tap sometimes fumbles a dive into the hole. */
+  lost?: boolean;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const controls = useRef<BunnyControls | null>(null);
@@ -52,7 +55,7 @@ export function BunnyStage({
       className="rh-stage"
       aria-label="Pet the bunny"
       onClick={() => {
-        void controls.current?.pet();
+        void controls.current?.pet(lost);
       }}
     >
       <svg ref={svg} viewBox={VIEW_BOX} aria-hidden="true" focusable="false" />

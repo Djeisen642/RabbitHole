@@ -50,6 +50,16 @@ export function idleMove(
   return roll < SCRATCH_CHANCE ? 'scratch' : 'twitch';
 }
 
+/** After a lost round, the share of taps that try to dive into the hole and
+ * end in a heap on top of it instead of a perk. */
+export const FUMBLE_CHANCE = 0.35;
+
+/** Whether a tap is a fumbled dive: only after a loss, only out of the hole,
+ * and only some of the time (`roll` in [0, 1)). */
+export function fumbles(lost: boolean, inHole: boolean, roll: number): boolean {
+  return lost && !inHole && roll < FUMBLE_CHANCE;
+}
+
 /** After a pet finishes, further taps are ignored for this long so that
  * repeated tapping can't spam the animation. */
 export const PET_COOLDOWN_MS = 4000;
