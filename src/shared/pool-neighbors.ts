@@ -39,7 +39,7 @@ export const POOL_NEIGHBORS: Readonly<Record<string, readonly string[]>> = {
   Permaculture: ['homestead', 'gardening', 'composting'],
   whatsthisbug: ['whatsthisplant', 'gardening', 'birding'],
   whatsthisplant: ['plantclinic', 'houseplants', 'whatsthisbug'],
-  Aquariums: ['aww', 'AskVet', 'BackYardChickens'],
+  Aquariums: ['PlantedTank', 'ReefTank', 'shrimptank'],
   AskVet: ['CatAdvice', 'dogs', 'puppy101'],
   aww: ['Eyebleach', 'rarepuppers', 'AnimalsBeingBros'],
   BackYardChickens: ['homestead', 'Beekeeping', 'gardening'],
@@ -70,7 +70,7 @@ export const POOL_NEIGHBORS: Readonly<Record<string, readonly string[]>> = {
   MechanicAdvice: ['Cartalk', 'Justrolledintotheshop', 'askcarguys'],
   crochet: ['knitting', 'Embroidery', 'somethingimade'],
   knitting: ['crochet', 'Embroidery', 'somethingimade'],
-  Cubers: ['boardgames', 'chess', 'lego'],
+  Cubers: ['puzzles', 'boardgames', 'lego'],
   DIY: ['HomeImprovement', 'woodworking', 'somethingimade'],
   HomeImprovement: ['DIY', 'homeowners', 'Plumbing'],
   homeowners: ['HomeImprovement', 'FirstTimeHomeBuyer', 'RealEstate'],
@@ -176,7 +176,7 @@ export const POOL_NEIGHBORS: Readonly<Record<string, readonly string[]>> = {
   soccer: ['nba', 'nfl', 'formula1'],
 
   // Gaming
-  baduk: ['chess', 'boardgames', 'tipofmyjoystick'],
+  baduk: ['chess', 'boardgames', 'puzzles'],
   chess: ['boardgames', 'baduk', 'poker'],
   civ: ['Stellaris', 'eu4', 'RealTimeStrategy'],
   DMAcademy: ['DnDBehindTheScreen', 'dndnext', 'rpg'],
@@ -230,6 +230,7 @@ export const POOL_NEIGHBORS: Readonly<Record<string, readonly string[]>> = {
   webdev: ['javascript', 'reactjs', 'learnprogramming'],
 
   // Work and careers
+  jobs: ['careerguidance', 'resumes', 'recruitinghell'],
   Accounting: ['Bookkeeping', 'tax', 'FinancialCareers'],
   Bookkeeping: ['Accounting', 'smallbusiness', 'tax'],
   tax: ['Accounting', 'personalfinance', 'Bookkeeping'],
@@ -241,7 +242,7 @@ export const POOL_NEIGHBORS: Readonly<Record<string, readonly string[]>> = {
   churning: ['awardtravel', 'CreditCards', 'personalfinance'],
   CryptoCurrency: ['Bitcoin', 'investing', 'wallstreetbets'],
   wallstreetbets: ['stocks', 'investing', 'CryptoCurrency'],
-  electricians: ['Plumbing', 'HomeImprovement', 'Truckers'],
+  electricians: ['Plumbing', 'HomeImprovement', 'hvacadvice'],
   Plumbing: ['electricians', 'HomeImprovement', 'DIY'],
   ems: ['nursing', 'Firefighting', 'Residency'],
   nursing: ['Residency', 'ems', 'medicalschool'],
@@ -267,7 +268,7 @@ export const POOL_NEIGHBORS: Readonly<Record<string, readonly string[]>> = {
   ],
   TalesFromTechSupport: ['talesfromretail', 'techsupport', 'sysadmin'],
   Teachers: ['Professors', 'Parenting', 'AskAcademia'],
-  Truckers: ['uberdrivers', 'electricians', 'Pilots'],
+  Truckers: ['uberdrivers', 'Pilots', 'roadtrip'],
   weddingplanning: ['relationship_advice', 'personalfinance', 'Frugal'],
   whitecoatinvestor: ['Bogleheads', 'personalfinance', 'Residency'],
 

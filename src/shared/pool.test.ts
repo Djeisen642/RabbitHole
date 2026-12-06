@@ -67,25 +67,29 @@ describe('POOL', () => {
     }
   });
 
-  it('never lets a topic word single out a community', () => {
-    const words = new Set<string>();
+  it('never lets a topic word, or any start of one, single out a community', () => {
+    const typed = new Set<string>();
     for (const topics of Object.values(POOL_TOPICS))
-      for (const topic of topics) {
-        words.add(topic);
-        for (const word of topic.split(' ')) words.add(word);
-      }
+      for (const topic of [...topics, ...topics.flatMap((t) => t.split(' '))])
+        for (let i = SUGGEST_MIN_CHARS; i <= topic.length; i++)
+          typed.add(topic.slice(0, i).trim());
     const short: string[] = [];
-    for (const word of words) {
-      if (word.length < SUGGEST_MIN_CHARS) continue;
-      const found = suggest(word);
-      // Typing a name, like "bass" for Bass, may find just that name.
+    for (const text of typed) {
+      const found = suggest(text);
+      // Typing part of a name, like "bass" for Bass, may find just that.
       const isName = found.some((n) =>
-        normalizeSubreddit(n).startsWith(normalizeSubreddit(word))
+        normalizeSubreddit(n).includes(normalizeSubreddit(text))
       );
       if (found.length > 0 && found.length < TOPIC_MIN && !isName)
-        short.push(`"${word}": ${found.join(', ')}`);
+        short.push(`"${text}": ${found.join(', ')}`);
     }
     expect(short).toEqual([]);
+  });
+
+  it('shows the same list for any topic word of one community', () => {
+    // Otherwise comparing "kimchi" with "sauerkraut" would narrow it down.
+    expect(suggest('sauerkraut')).toEqual(suggest('kimchi'));
+    expect(suggest('ambulance')).toEqual(suggest('paramedic'));
   });
 
   it('has topic words for every name with a meaning line', () => {

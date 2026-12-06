@@ -294,7 +294,7 @@ export function suggest(
   for (const hit of tiers.slice(0, 3).flat()) add(String(hit['name']));
   const before = names.length;
   for (const hit of tiers[3] ?? []) add(String(hit['name']));
-  padTopicHits(names, before, flat, pool);
+  padTopicHits(names, before, pool);
   for (const hit of tiers.slice(4).flat()) add(String(hit['name']));
   return names;
 }
@@ -303,24 +303,24 @@ export function suggest(
  * A topic word that finds only one or two communities would point straight
  * at the answer ("mother in law" finding JUSTNOMIL alone). So when the
  * list is shorter than TOPIC_MIN and the topic tier added to it, fill it up
- * with the topic matches' neighbours (see `pool-neighbors.ts`), picked by
- * a hash of the typed text (stable for the same text, varied across
- * texts), and sort that group by name so the real match doesn't stand
- * first.
+ * with the topic matches' neighbours (see `pool-neighbors.ts`), and sort
+ * that group by name so the real match doesn't stand first. Which
+ * neighbours depends only on the matches, never on the typed text, so two
+ * words for the same community show the same list and comparing them
+ * can't narrow it down.
  */
 function padTopicHits(
   names: string[],
   start: number,
-  typed: string,
   pool: readonly PoolEntry[]
 ): void {
   if (names.length === start || names.length >= TOPIC_MIN) return;
   const guessable = new Set(pool.map((e) => e.name));
-  const extra = [
-    ...new Set(names.slice(start).flatMap((n) => POOL_NEIGHBORS[n] ?? [])),
-  ]
+  const hits = names.slice(start);
+  const seed = [...hits].sort().join(' ');
+  const extra = [...new Set(hits.flatMap((n) => POOL_NEIGHBORS[n] ?? []))]
     .filter((n) => guessable.has(n) && !names.includes(n))
-    .sort((a, b) => hashOf(typed + a) - hashOf(typed + b))
+    .sort((a, b) => hashOf(seed + a) - hashOf(seed + b))
     .slice(0, TOPIC_MIN - names.length);
   const group = [...names.slice(start), ...extra].sort((a, b) =>
     a.localeCompare(b, 'en', { sensitivity: 'base' })
