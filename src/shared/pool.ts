@@ -17,6 +17,7 @@ import { TOP_SUBS } from './top-subs-data';
 import MiniSearch from 'minisearch';
 import type { SearchOptions } from 'minisearch';
 import { CATEGORY_TOPICS, POOL_TOPICS } from './pool-topics';
+import { POOL_NEIGHBORS } from './pool-neighbors';
 import { searchQuery, wordsOf } from './search';
 
 export type PoolCategory =
@@ -101,6 +102,8 @@ function weightOf(entry: PoolEntry): number {
 /** Shortest prefix the suggest endpoint answers, and how many it returns. */
 export const SUGGEST_MIN_CHARS = 2;
 export const SUGGEST_LIMIT = 8;
+/** Fewest names a topic search shows, so one topic can't single out a sub. */
+export const TOPIC_MIN = 3;
 /** Shortest input that also matches mid-name, so two letters don't flood the list. */
 export const CONTAINS_MIN_CHARS = 3;
 /** Shortest typed word that may have one wrong, missing or extra letter. */
@@ -238,7 +241,8 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
  * 2. each typed word starts a word of the name or an alias ("mech key");
  * 3. from CONTAINS_MIN_CHARS characters, the text appears anywhere;
  * 4. each typed word starts one of the entry's topic words ("bread" finds
- *    Breadit, "food" finds food communities; see `pool-topics.ts`);
+ *    Breadit, "food" finds food communities; see `pool-topics.ts`),
+ *    padded to TOPIC_MIN names with believable neighbours (padTopicHits);
  * 5. as 2, allowing one edit in typed words of TYPO_MIN_CHARS letters or
  *    more ("keybords").
  *
@@ -284,10 +288,52 @@ export function suggest(
     }),
   ];
   const names: string[] = [];
-  for (const hit of tiers.flat()) {
-    const name = String(hit['name']);
-    if (!names.includes(name)) names.push(name);
-    if (names.length === SUGGEST_LIMIT) break;
-  }
+  const add = (name: string): void => {
+    if (names.length < SUGGEST_LIMIT && !names.includes(name)) names.push(name);
+  };
+  for (const hit of tiers.slice(0, 3).flat()) add(String(hit['name']));
+  const before = names.length;
+  for (const hit of tiers[3] ?? []) add(String(hit['name']));
+  padTopicHits(names, before, flat, pool);
+  for (const hit of tiers.slice(4).flat()) add(String(hit['name']));
   return names;
+}
+
+/**
+ * A topic word that finds only one or two communities would point straight
+ * at the answer ("mother in law" finding JUSTNOMIL alone). So when the
+ * list is shorter than TOPIC_MIN and the topic tier added to it, fill it up
+ * with the topic matches' neighbours (see `pool-neighbors.ts`), picked by
+ * a hash of the typed text (stable for the same text, varied across
+ * texts), and sort that group by name so the real match doesn't stand
+ * first.
+ */
+function padTopicHits(
+  names: string[],
+  start: number,
+  typed: string,
+  pool: readonly PoolEntry[]
+): void {
+  if (names.length === start || names.length >= TOPIC_MIN) return;
+  const guessable = new Set(pool.map((e) => e.name));
+  const extra = [
+    ...new Set(names.slice(start).flatMap((n) => POOL_NEIGHBORS[n] ?? [])),
+  ]
+    .filter((n) => guessable.has(n) && !names.includes(n))
+    .sort((a, b) => hashOf(typed + a) - hashOf(typed + b))
+    .slice(0, TOPIC_MIN - names.length);
+  const group = [...names.slice(start), ...extra].sort((a, b) =>
+    a.localeCompare(b, 'en', { sensitivity: 'base' })
+  );
+  names.splice(start, names.length - start, ...group);
+}
+
+/** FNV-1a, for a stable order that has nothing to do with the answer. */
+function hashOf(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash;
 }
