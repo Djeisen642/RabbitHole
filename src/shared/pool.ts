@@ -15,7 +15,7 @@ import { POOL_DATA } from './pool-data';
 import { GUESS_ONLY_DATA } from './guess-only-data';
 import { TOP_SUBS } from './top-subs-data';
 import MiniSearch from 'minisearch';
-import type { SearchOptions } from 'minisearch';
+import type { SearchOptions, SearchResult } from 'minisearch';
 import { CATEGORY_TOPICS, POOL_TOPICS } from './pool-topics';
 import { POOL_NEIGHBORS } from './pool-neighbors';
 import { SHORT_FORMS } from './pool-meanings';
@@ -321,26 +321,46 @@ export function suggest(
     tokenize: (q) => q.split(' ').filter((w) => w !== ''),
   };
   const words = searchQuery(input);
-  const tiers = [
-    index.search(flat, whole('start')),
-    index.search(words, byWords),
-    flat.length >= CONTAINS_MIN_CHARS ? index.search(flat, whole('inner')) : [],
-    index.search(words, { ...byWords, fields: ['topics'], boost: {} }),
-    index.search(words, {
-      ...byWords,
-      fuzzy: (term) => (term.length >= TYPO_MIN_CHARS ? 1 : false),
-    }),
-  ];
   const names: string[] = [];
   const add = (name: string): void => {
     if (names.length < SUGGEST_LIMIT && !names.includes(name)) names.push(name);
   };
+  // Each tier is searched only while the list has room: most input fills
+  // it early, and the later tiers (typos above all) cost the most.
+  const addTier = (search: () => SearchResult[]): void => {
+    if (names.length < SUGGEST_LIMIT)
+      for (const hit of search()) add(String(hit['name']));
+  };
   for (const name of spellingsFor(pool).get(flat) ?? []) add(name);
-  for (const hit of tiers.slice(0, 3).flat()) add(String(hit['name']));
+  addTier(() => index.search(flat, whole('start')));
+  addTier(() => index.search(words, byWords));
+  if (flat.length >= CONTAINS_MIN_CHARS)
+    addTier(() => index.search(flat, whole('inner')));
   const before = names.length;
-  for (const hit of tiers[3] ?? []) add(String(hit['name']));
+  addTier(() =>
+    index.search(words, { ...byWords, fields: ['topics'], boost: {} })
+  );
   padTopicHits(names, before, pool);
-  for (const hit of tiers.slice(4).flat()) add(String(hit['name']));
+  // With no word long enough for a typo, this would repeat tier 2.
+  if (words.split(' ').some((w) => w.length >= TYPO_MIN_CHARS))
+    addTier(() =>
+      index.search(words, {
+        ...byWords,
+        fuzzy: (term) => (term.length >= TYPO_MIN_CHARS ? 1 : false),
+      })
+    );
+  return names;
+}
+
+const nameSets = new WeakMap<readonly PoolEntry[], Set<string>>();
+
+/** A pool's names, built once per pool since suggest runs per keystroke. */
+function namesOf(pool: readonly PoolEntry[]): Set<string> {
+  let names = nameSets.get(pool);
+  if (!names) {
+    names = new Set(pool.map((e) => e.name));
+    nameSets.set(pool, names);
+  }
   return names;
 }
 
@@ -360,7 +380,7 @@ function padTopicHits(
   pool: readonly PoolEntry[]
 ): void {
   if (names.length === start || names.length >= TOPIC_MIN) return;
-  const guessable = new Set(pool.map((e) => e.name));
+  const guessable = namesOf(pool);
   const hits = names.slice(start);
   const seed = [...hits].sort().join(' ');
   const extra = [...new Set(hits.flatMap((n) => POOL_NEIGHBORS[n] ?? []))]

@@ -84,7 +84,8 @@ describe('POOL', () => {
         short.push(`"${text}": ${found.join(', ')}`);
     }
     expect(short).toEqual([]);
-  });
+    // About 3,000 searches: a second here, several on a phone.
+  }, 30_000);
 
   it('shows the same list for any topic word of one community', () => {
     // Otherwise comparing "kimchi" with "sauerkraut" would narrow it down.
