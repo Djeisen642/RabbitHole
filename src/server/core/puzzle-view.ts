@@ -23,6 +23,7 @@ import {
 import type { ClueKind, Streak } from '../../shared/game/rules';
 import { needsTypingIntro } from '../../shared/game/learning';
 import { commentLink, postLink, shareText } from '../../shared/game/share';
+import { bleep, isCrude } from './crude';
 import type { StoredCandidate, StoredPuzzle } from './puzzle-store';
 import { sameSub } from './round';
 import type { PlayerRound } from './round';
@@ -121,7 +122,13 @@ export function puzzleView(args: {
     type: 'puzzle',
     date: puzzle.date,
     number,
-    post: ownPuzzle ? candidate.post : removedPost(puzzle.date),
+    post: ownPuzzle
+      ? {
+          ...candidate.post,
+          title: bleep(candidate.post.title),
+          body: bleep(candidate.post.body),
+        }
+      : removedPost(puzzle.date),
     clueKinds: [...round.clues],
     clues: round.clues.slice(0, revealed).map(clue),
     guesses,
@@ -168,17 +175,22 @@ export function clueView(
 ): ClueView {
   switch (kind) {
     case 'topComment':
-      return { kind, ...candidate.topComment };
+      return {
+        kind,
+        ...candidate.topComment,
+        body: bleep(candidate.topComment.body),
+      };
     case 'about':
-      return { kind, text: puzzle.about };
+      return { kind, text: bleep(puzzle.about) };
     case 'jargon':
-      return { kind, words: puzzle.jargon };
+      // Puzzles stored before crude words were dropped may still hold one.
+      return { kind, words: puzzle.jargon.filter((w) => !isCrude(w)) };
     case 'topPost':
       // Only what the clue shows: who wrote it waits for the credit line.
       return puzzle.topPost
         ? {
             kind,
-            title: puzzle.topPost.title,
+            title: bleep(puzzle.topPost.title),
             score: puzzle.topPost.score,
             createdAt: puzzle.topPost.createdAt,
           }

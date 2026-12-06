@@ -488,6 +488,19 @@ describe('pickAbout', () => {
 });
 
 describe('jargonWords', () => {
+  it('never picks a crude word, however often it comes up', () => {
+    const words = jargonWords(
+      [
+        'Fucking crumb again',
+        'This fucking crumb',
+        'Crumb shot, fucking finally',
+      ],
+      breadit
+    );
+    expect(words).toContain('crumb');
+    expect(words).not.toContain('fucking');
+  });
+
   it('ranks repeated distinctive words and drops common words and the name', () => {
     const words = jargonWords(
       [
