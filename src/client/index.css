@@ -943,3 +943,9 @@ body {
     transform: none;
   }
 }
+
+.rh-join {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}

@@ -59,6 +59,8 @@ export function puzzleView(args: {
   chart: { bars: WrongGuessBar[]; players: number } | null;
   /** The post the round is played in, for the share text's link. */
   postUrl: string | null;
+  /** The game's own community, for the join link. */
+  home: { community: string; url: string };
   /** The player's snoovatar, for a finished round. */
   avatarUrl: string | null;
 }): PuzzleResponse {
@@ -73,6 +75,7 @@ export function puzzleView(args: {
     chart,
     postUrl,
     avatarUrl,
+    home,
   } = args;
   const { round } = player;
   // A finished round keeps the answer it was played against. If the day
@@ -108,6 +111,7 @@ export function puzzleView(args: {
           }),
           avatarUrl,
           postUrl,
+          home,
           credit: ownPuzzle
             ? credit(
                 round.answer,

@@ -79,6 +79,7 @@ export function createApi(deps: Deps): Hono {
       username: user?.username ?? null,
       chart,
       postUrl: deps.postUrl(),
+      home: deps.home(),
       avatarUrl,
     });
   }

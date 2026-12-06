@@ -441,6 +441,10 @@ describe('the player on Reddit', () => {
       'https://i.redd.it/snoovatar/mock_player.png'
     );
     expect(body.result?.postUrl).toBe(MOCK_POST_URL);
+    expect(body.result?.home).toEqual({
+      community: 'abbit_hole',
+      url: 'https://www.reddit.com/r/abbit_hole/',
+    });
   });
 
   it('still finishes the round when flair or the snoovatar fails', async () => {

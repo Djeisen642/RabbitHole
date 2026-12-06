@@ -24,6 +24,8 @@ export type Deps = {
    * null when the request didn't come from a post.
    */
   postUrl(): string | null;
+  /** The community the app runs in, which players can join. */
+  home(): { community: string; url: string };
   /** The id of the post the request came from, or null when there is none. */
   postId(): string | null;
   /** A post's title, or null when it can't be found. */

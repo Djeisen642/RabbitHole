@@ -34,6 +34,10 @@ export function createDevvitDeps(mode: SourceMode): Deps {
       const { postId, subredditName } = context;
       return postId ? postLink(subredditName, postId) : null;
     },
+    home() {
+      const community = context.subredditName;
+      return { community, url: `https://www.reddit.com/r/${community}/` };
+    },
     postId() {
       return context.postId ?? null;
     },

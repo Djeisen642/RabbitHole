@@ -64,6 +64,10 @@ export function createMockDeps(
     user: () => Promise.resolve(user),
     // A made-up post, so the share text has a link line in mock mode too.
     postUrl: () => MOCK_POST_URL,
+    home: () => ({
+      community: 'abbit_hole',
+      url: 'https://www.reddit.com/r/abbit_hole/',
+    }),
     postId: () => currentPost,
     postTitle: (id) =>
       Promise.resolve(posts.find((p) => p.id === id)?.title ?? null),

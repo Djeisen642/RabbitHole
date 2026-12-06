@@ -59,6 +59,7 @@ export function Result({
           {result.players} {result.players === 1 ? 'player' : 'players'} today
         </p>
       </div>
+      <JoinLine home={result.home} />
       {result.postUrl ? <CommentsLink url={result.postUrl} /> : null}
     </section>
   );
@@ -175,6 +176,20 @@ function Credit({ credit }: { credit: NonNullable<RoundResult['credit']> }) {
           </span>
         </Fragment>
       ))}
+    </p>
+  );
+}
+
+/**
+ * Points players at the game's own community, where Reddit's Join button
+ * puts tomorrow's puzzle in their feed.
+ */
+function JoinLine({ home }: { home: { community: string; url: string } }) {
+  return (
+    <p className="rh-join rh-muted">
+      A new puzzle drops every midnight Eastern.{' '}
+      <OutLink url={home.url}>Go to r/{home.community}</OutLink> and join to see
+      it in your feed.
     </p>
   );
 }
