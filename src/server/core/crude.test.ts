@@ -80,6 +80,10 @@ describe('bleep edge cases', () => {
       'S.H. Smith and H.I.T. training, I a m s o b o r e d',
     ],
     ['place names', 'Cockermouth, Penistone'],
+    [
+      'real words a 275,000-word dictionary sweep turned up',
+      'human trafficking, a feckless mishit, niggardly retarders, shittim wood, a shitzu, the boongary',
+    ],
     ['text the poster already starred', 'sh*t'],
   ])('leaves %s alone', (_case, text) => {
     expect(bleep(text)).toBe(text);

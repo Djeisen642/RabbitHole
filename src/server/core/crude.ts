@@ -25,7 +25,6 @@ const BLEEPED = new Set([
   'shit',
   'cunt',
   'bitch',
-  'twat',
   'nigger',
   'kike',
   'retard',
@@ -41,6 +40,12 @@ const dataset = new DataSet<{ originalWord: string }>()
   .addAll(englishDataset)
   .removePhrasesIf(
     (phrase) => !BLEEPED.has(phrase.metadata?.originalWord ?? '')
+  )
+  .addPhrase((phrase) =>
+    phrase
+      .setMetadata({ originalWord: 'twat' })
+      .addPattern(pattern`|twat|`)
+      .addPattern(pattern`|twats|`)
   )
   .addPhrase((phrase) =>
     phrase.setMetadata({ originalWord: 'asshole' }).addPattern(pattern`asshole`)
@@ -63,7 +68,10 @@ const dataset = new DataSet<{ originalWord: string }>()
     phrase
       .setMetadata({ originalWord: 'retard' })
       .addWhitelistedTerm('retardant')
-      .addWhitelistedTerm('retardation')
+      .addWhitelistedTerm('retardat')
+      .addWhitelistedTerm('retarder')
+      .addWhitelistedTerm('retarding')
+      .addWhitelistedTerm('retardment')
       .addWhitelistedTerm('retard the')
       .addWhitelistedTerm('retarded timing')
       .addWhitelistedTerm('timing retard')
@@ -85,12 +93,22 @@ const dataset = new DataSet<{ originalWord: string }>()
       .setMetadata({ originalWord: 'fuck' })
       .addPattern(pattern`|phuck`)
       .addWhitelistedTerm('fu')
+      .addWhitelistedTerm('traffick')
+      .addWhitelistedTerm('feck')
+      .addWhitelistedTerm('maffick')
+  )
+  // A boongary is a tree-kangaroo.
+  .addPhrase((phrase) =>
+    phrase.setMetadata({ originalWord: 'boonga' }).addWhitelistedTerm('boongar')
+  )
+  .addPhrase((phrase) =>
+    phrase.setMetadata({ originalWord: 'bitch' }).addWhitelistedTerm('nebbich')
   )
   .addPhrase((phrase) =>
     phrase
       .setMetadata({ originalWord: 'nigger' })
       .addWhitelistedTerm('samsunggalaxy')
-      .addWhitelistedTerm('niggardly')
+      .addWhitelistedTerm('niggard')
   )
   .addPhrase((phrase) =>
     phrase
@@ -98,6 +116,10 @@ const dataset = new DataSet<{ originalWord: string }>()
       .addPattern(pattern`bullshit`)
       .addWhitelistedTerm('shiitake')
       .addWhitelistedTerm('shitake')
+      .addWhitelistedTerm('shitzu')
+      .addWhitelistedTerm('shittim')
+      .addWhitelistedTerm('shittah')
+      .addWhitelistedTerm('mishit')
   );
 
 const matcher = new RegExpMatcher({
