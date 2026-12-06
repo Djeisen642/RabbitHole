@@ -80,6 +80,7 @@ export const Splash = () => {
         onReady={ignoreControls}
         ready={puzzle !== null || failed}
         inHole={puzzle?.status === 'solved'}
+        lost={puzzle?.status === 'failed'}
       />
       <p className="teaser">
         {puzzle ? (

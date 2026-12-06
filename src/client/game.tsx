@@ -209,6 +209,7 @@ export const App = () => {
           onReady={onBunny}
           ready={puzzle !== null || error !== null}
           inHole={solvedOnLoad}
+          lost={puzzle?.status === 'failed'}
         />
         <div className="rh-top-info">
           <div className="rh-title-row">
