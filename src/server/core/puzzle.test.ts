@@ -12,14 +12,16 @@ import {
   runPoolCheckBatch,
   startPoolCheck,
 } from './pool-check';
-import { addDays } from '../../shared/game/day';
+import { addDays, dayNumber } from '../../shared/game/day';
 import { buildPuzzle, checkSub } from './puzzle-build';
 import {
+  CATEGORY_GAP_DAYS,
   REUSE_DAYS,
   pickOrder,
   pickPuzzle,
   pickSalt,
   randomSalt,
+  recentCategoriesOf,
   runDailyPick,
 } from './puzzle-pick';
 import { LIVE_CHECK_MS, servePastPuzzle, servePuzzle } from './puzzle-serve';
@@ -80,6 +82,48 @@ describe('pickOrder', () => {
     );
     expect(order.map((e) => e.name)).not.toContain('Breadit');
     expect(order.map((e) => e.name)).not.toContain('canada');
+  });
+});
+
+describe('spreading picks across categories', () => {
+  it('tilts first picks away from the biggest categories', () => {
+    const counts = new Map<string, number>();
+    let date = '2027-01-01';
+    const days = 1000;
+    for (let i = 0; i < days; i += 1) {
+      const first = pickOrder(POOL, date, new Set(), MOCK_SALT)[0];
+      if (first)
+        counts.set(first.category, (counts.get(first.category) ?? 0) + 1);
+      date = addDays(date, 1);
+    }
+    const share = (...names: string[]) =>
+      names.reduce((sum, n) => sum + (counts.get(n) ?? 0), 0) / days;
+    // Work and life are a third of the pool but well under that of picks.
+    expect(share('work', 'life')).toBeLessThan(0.26);
+    expect(share('sports', 'animals', 'nature')).toBeGreaterThan(0.04);
+    expect(counts.size).toBe(new Set(POOL.map((e) => e.category)).size);
+  });
+
+  it(`tries other categories before the last ${String(CATEGORY_GAP_DAYS)} days'`, () => {
+    const recent = new Set(['work', 'life'] as const);
+    const order = pickOrder(POOL, '2026-12-01', new Set(), MOCK_SALT, recent);
+    const others = new Set(
+      POOL.map((e) => e.category).filter((c) => c !== 'work' && c !== 'life')
+    );
+    // One sub from each other category comes first, one category apiece.
+    const head = order.slice(0, others.size).map((e) => e.category);
+    expect(new Set(head)).toEqual(others);
+    expect(order).toHaveLength(POOL.length);
+  });
+
+  it('reads recent categories from the days just before', () => {
+    const day = dayNumber('2026-12-10');
+    const used = [
+      { member: 'cooking', score: day - 1 },
+      { member: 'ultralight', score: day - CATEGORY_GAP_DAYS - 1 },
+      { member: 'dogtraining', score: day },
+    ];
+    expect([...recentCategoriesOf(POOL, used, '2026-12-10')]).toEqual(['food']);
   });
 });
 
