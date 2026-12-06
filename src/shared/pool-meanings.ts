@@ -106,13 +106,19 @@ export const SHORT_FORMS: Readonly<Record<string, readonly string[]>> = {
   intermittentfasting: ['IF'],
   Ultralight: ['UL'],
   AppalachianTrail: ['AT'],
-  financialindependence: ['FI'],
+  financialindependence: ['FI', 'FIRE'],
   FirstTimeHomeBuyer: ['FTHB'],
   WritingPrompts: ['WP'],
   electricvehicles: ['EV', 'EVs'],
   MachineLearning: ['ML'],
   RealTimeStrategy: ['RTS'],
   humanresources: ['HR'],
+  JUSTNOMIL: ['MIL', 'MILs'],
+  personalfinance: ['PF'],
+  buildapc: ['BAPC'],
+  harrypotter: ['HP'],
+  StardewValley: ['SDV'],
+  rpg: ['TTRPG', 'TTRPGs'],
 };
 
 /** The pattern for an answer's short forms, if it has any. */
