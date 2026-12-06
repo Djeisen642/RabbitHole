@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   PET_COOLDOWN_MS,
   QUIET_MS,
-  SCRATCH_CHANCE,
-  FUMBLE_CHANCE,
+  SCRATCH_STEP,
+  FUMBLE_STEP,
   canPet,
   fumbles,
   idleMove,
   inHoleAfter,
   movePlays,
+  rampChance,
 } from './moves';
 import type { MoveName } from './moves';
 import { POSES, SCRATCH_STROKE, peekPose } from './poses';
@@ -62,10 +63,10 @@ describe('the bunny', () => {
       expect(y).toBeLessThan(173);
       expect(Math.abs((x ?? 0) - hole.cx)).toBeLessThan(hole.rx + 6);
     }
-    expect(fumbles(true, false, 0)).toBe(true);
-    expect(fumbles(true, false, FUMBLE_CHANCE)).toBe(false);
-    expect(fumbles(false, false, 0)).toBe(false);
-    expect(fumbles(true, true, 0)).toBe(false);
+    expect(fumbles(true, false, 1, 0)).toBe(true);
+    expect(fumbles(true, false, 1, FUMBLE_STEP)).toBe(false);
+    expect(fumbles(false, false, 1, 0)).toBe(false);
+    expect(fumbles(true, true, 1, 0)).toBe(false);
   });
 
   it('scratches its ear as one line with the foot up by the ear', () => {
@@ -96,10 +97,46 @@ describe('the bunny', () => {
 
 describe('the bunny between moves', () => {
   it('scratches now and then, twitches mostly, thumps when left alone', () => {
-    expect(idleMove(QUIET_MS + 1, 0)).toBe('thump');
-    expect(idleMove(1000, 0)).toBe('scratch');
-    expect(idleMove(1000, SCRATCH_CHANCE)).toBe('twitch');
-    expect(idleMove(1000, 0.99)).toBe('twitch');
+    expect(idleMove(QUIET_MS + 1, 0, 0)).toBe('thump');
+    expect(idleMove(1000, 1, 0)).toBe('scratch');
+    expect(idleMove(1000, 1, SCRATCH_STEP)).toBe('twitch');
+    expect(idleMove(1000, 1, 0.99)).toBe('twitch');
+  });
+
+  it('spaces out fumbles and scratches instead of clustering them', () => {
+    // A fixed-seed generator, so the run is the same every time.
+    let seed = 42;
+    const roll = (): number => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31;
+      return seed / 2 ** 31;
+    };
+    const spacing = (step: number) => {
+      let misses = 1;
+      let hits = 0;
+      let longest = 0;
+      const tries = 20_000;
+      for (let i = 0; i < tries; i += 1) {
+        if (roll() < rampChance(step, misses)) {
+          hits += 1;
+          misses = 0;
+        } else {
+          misses += 1;
+          longest = Math.max(longest, misses);
+        }
+      }
+      return { rate: hits / tries, longest };
+    };
+    // Right after one, never again straight away.
+    expect(fumbles(true, false, 0, 0)).toBe(false);
+    expect(idleMove(1000, 0, 0)).toBe('twitch');
+    const fumbleRun = spacing(FUMBLE_STEP);
+    expect(fumbleRun.rate).toBeGreaterThan(0.32);
+    expect(fumbleRun.rate).toBeLessThan(0.38);
+    expect(fumbleRun.longest).toBeLessThanOrEqual(3);
+    const scratchRun = spacing(SCRATCH_STEP);
+    expect(scratchRun.rate).toBeGreaterThan(0.16);
+    expect(scratchRun.rate).toBeLessThan(0.21);
+    expect(scratchRun.longest).toBeLessThanOrEqual(15);
   });
 
   it('ignores taps mid-move and during the cooldown', () => {
