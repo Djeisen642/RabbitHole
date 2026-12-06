@@ -202,9 +202,8 @@ export function diveTracks(
 }
 
 // The track for a dive that doesn't take (after a lost round): the line
-// takes the dive's own arc and drops straight at the hole, so it looks like
-// the real thing right up to the mouth, then heaps up in a tangle there
-// instead of going down. Sliding back along the same track winds it
+// leaps high and drops straight at the hole, as if diving in for real, then
+// heaps up in a tangle on the mouth instead of going down. Sliding back along the same track winds it
 // into the bunny again.
 export function fumbleTrack(
   spot: Spot,
@@ -242,15 +241,19 @@ export function fumbleTrack(
     heap.push(q);
   }
   const out = exitOf(A);
+  // A big leap: up well above the dive's arc, over the top and straight down
+  // at the hole, so the heap reads as a crash landing, not a shuffle over.
   const over = through([
     out.at,
     along(out.at, out.dir, 24),
-    [lerp(out.at[0], hx, 0.5), ground - 42],
-    [hx, ground - 64],
+    [lerp(out.at[0], hx, 0.4), ground - 96],
+    [hx - 10, ground - 128],
+    [hx, ground - 108],
+    [hx, ground - 40],
     [hx, ground - 16],
     at(heap, 0),
   ]);
-  return { len, track: join(A, ripple(over, 3, 44), heap) };
+  return { len, track: join(A, ripple(over, 2, 44), heap) };
 }
 
 // The `d` of a thread `len` long whose back end sits `d` along the track,
