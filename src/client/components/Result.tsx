@@ -17,7 +17,7 @@ export function Result({
 }) {
   const headline = solved
     ? result.score === 0
-      ? 'Straight down the hole, no clues needed.'
+      ? 'Sniffed it out from the post alone, no clues needed.'
       : `Found it with ${result.score ?? 0} of ${clueCount} clues.`
     : 'Out of guesses. This one stayed buried.';
 

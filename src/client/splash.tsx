@@ -28,9 +28,9 @@ function statusLine(p: PuzzleResponse): string {
     return `An older puzzle, just for fun.${later}`;
   }
   if (p.status === 'solved')
-    return `Today: ${solvedWith(p.result?.score ?? 0)}. Come back tomorrow.`;
+    return `Today: ${solvedWith(p.result?.score ?? 0)}. Hop back tomorrow.`;
   if (p.status === 'failed')
-    return 'Stumped today. A new hole opens at midnight ET.';
+    return 'Stumped today. Hop back at midnight ET for a new one.';
   if (p.guesses.length > 0)
     return `${p.guessesLeft} guesses left. Keep digging.`;
   return `One post, ${p.maxGuesses} guesses. Which community is it from?`;
