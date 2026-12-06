@@ -258,7 +258,7 @@ export function ResultActions({ result }: { result: RoundResult }) {
   }
 
   // Long names don't fit a half-width button on a phone, and the answer is
-  // already shown above, so the button says "Visit sub".
+  // already shown above, so the button says "Hop to sub".
   const visitLabel = `Visit r/${result.answer}`;
   return (
     <div className="rh-result-actions">
@@ -283,7 +283,7 @@ export function ResultActions({ result }: { result: RoundResult }) {
             visit(result.visitUrl);
           }}
         >
-          Visit sub
+          Hop to sub
         </button>
       ) : (
         <a
@@ -293,7 +293,7 @@ export function ResultActions({ result }: { result: RoundResult }) {
           rel="noopener noreferrer"
           aria-label={visitLabel}
         >
-          Visit sub
+          Hop to sub
         </a>
       )}
       <button
