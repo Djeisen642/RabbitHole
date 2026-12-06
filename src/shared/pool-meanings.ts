@@ -106,7 +106,7 @@ export const SHORT_FORMS: Readonly<Record<string, readonly string[]>> = {
   intermittentfasting: ['IF'],
   Ultralight: ['UL'],
   AppalachianTrail: ['AT'],
-  financialindependence: ['FI'],
+  financialindependence: ['FI', 'FIRE'],
   FirstTimeHomeBuyer: ['FTHB'],
   WritingPrompts: ['WP'],
   electricvehicles: ['EV', 'EVs'],

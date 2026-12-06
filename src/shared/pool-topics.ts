@@ -162,7 +162,7 @@ export const POOL_TOPICS: Readonly<Record<string, readonly string[]>> = {
   declutter: ['tidying', 'minimalism'],
   CasualConversation: ['chat', 'small talk'],
   personalfinance: ['money', 'budget', 'investing'],
-  financialindependence: ['fire', 'retirement', 'investing'],
+  financialindependence: ['retirement', 'investing'],
   AskOldPeople: ['elders', 'seniors'],
   getdisciplined: ['habits', 'motivation'],
   productivity: ['habits', 'focus'],

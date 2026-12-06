@@ -221,9 +221,17 @@ describe('suggest', () => {
     ]);
     // "chess" is a name, so it outranks subs whose topic is chess-like.
     expect(suggest('chess', CURATED)[0]).toBe('chess');
-    // A short form typed in full comes first, ahead of names starting with it.
+    // A short form typed in full comes first, after only a sub with that
+    // exact name ("fire" is r/Fire, then financialindependence).
     for (const [name, forms] of Object.entries(SHORT_FORMS))
-      for (const form of forms) expect(suggest(form)[0], form).toBe(name);
+      for (const form of forms) {
+        const found = suggest(form);
+        expect(found.indexOf(name), form).toBe(found[0] === name ? 0 : 1);
+      }
+    expect(suggest('fire').slice(0, 2)).toEqual([
+      'Fire',
+      'financialindependence',
+    ]);
     const food = suggest('food', CURATED);
     expect(food).toHaveLength(SUGGEST_LIMIT);
     for (const name of food)

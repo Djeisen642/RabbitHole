@@ -56,7 +56,7 @@ export type PoolEntry = {
   newsHeavy?: boolean;
 };
 
-/** Short forms by lowercased name, for spellings(). */
+/** Short forms by lowercased name, for typedForms(). */
 const SHORT_BY_NAME = new Map(
   Object.entries(SHORT_FORMS).map(([name, forms]) => [
     name.toLowerCase(),
@@ -118,13 +118,19 @@ export const CONTAINS_MIN_CHARS = 3;
 /** Shortest typed word that may have one wrong, missing or extra letter. */
 export const TYPO_MIN_CHARS = 5;
 
-/**
- * Every spelling of an entry, normalized: its name, its aliases and the
- * short forms its posts use ("MIL", "WP"), so typing one finds it.
- */
+/** An entry's name and aliases, normalized. */
 function spellings(entry: PoolEntry): string[] {
+  return [entry.name, ...entry.aliases].map(normalizeSubreddit);
+}
+
+/**
+ * What a player may type for an entry: its spellings plus the short forms
+ * its posts use ("MIL", "WP"). Kept out of `spellings` so a top community
+ * named like a short form (r/Fire) stays guessable.
+ */
+function typedForms(entry: PoolEntry): string[] {
   const short = SHORT_BY_NAME.get(entry.name.toLowerCase()) ?? [];
-  return [entry.name, ...entry.aliases, ...short].map(normalizeSubreddit);
+  return [...spellings(entry), ...short.map(normalizeSubreddit)];
 }
 
 /** The pool entry a typed name refers to (by name or alias), if any. */
@@ -136,7 +142,7 @@ export function findEntry(
   if (key === '') return undefined;
   return (
     pool.find((entry) => normalizeSubreddit(entry.name) === key) ??
-    pool.find((entry) => spellings(entry).includes(key))
+    pool.find((entry) => typedForms(entry).includes(key))
   );
 }
 
@@ -244,18 +250,25 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
   return index;
 }
 
-const spellingMaps = new WeakMap<readonly PoolEntry[], Map<string, string>>();
+const spellingMaps = new WeakMap<readonly PoolEntry[], Map<string, string[]>>();
 
-/** Each normalized name and alias in a pool, to the name it spells. */
-function spellingsFor(pool: readonly PoolEntry[]): Map<string, string> {
+/**
+ * Each normalized name, alias and short form in a pool, to the names it
+ * spells: the sub with that exact name first, as in findEntry ("fire" is
+ * r/Fire, then financialindependence, whose short form is FIRE).
+ */
+function spellingsFor(pool: readonly PoolEntry[]): Map<string, string[]> {
   let map = spellingMaps.get(pool);
   if (!map) {
-    map = new Map();
+    const built = new Map<string, string[]>();
     for (const entry of pool)
-      for (const s of spellings(entry)) if (!map.has(s)) map.set(s, entry.name);
-    // A name wins over another entry's alias, as in findEntry.
+      built.set(normalizeSubreddit(entry.name), [entry.name]);
     for (const entry of pool)
-      map.set(normalizeSubreddit(entry.name), entry.name);
+      for (const s of typedForms(entry)) {
+        const names = built.get(s) ?? [];
+        if (!names.includes(entry.name)) built.set(s, [...names, entry.name]);
+      }
+    map = built;
     spellingMaps.set(pool, map);
   }
   return map;
@@ -322,8 +335,7 @@ export function suggest(
   const add = (name: string): void => {
     if (names.length < SUGGEST_LIMIT && !names.includes(name)) names.push(name);
   };
-  const exact = spellingsFor(pool).get(flat);
-  if (exact) add(exact);
+  for (const name of spellingsFor(pool).get(flat) ?? []) add(name);
   for (const hit of tiers.slice(0, 3).flat()) add(String(hit['name']));
   const before = names.length;
   for (const hit of tiers[3] ?? []) add(String(hit['name']));
