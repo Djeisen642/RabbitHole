@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { RoundResult } from '../../shared/api';
 import { copyText } from '../lib/clipboard';
@@ -246,6 +246,18 @@ function OutLink({
  */
 export function ResultActions({ result }: { result: RoundResult }) {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  // "Copied" is a moment, not a state: left on the button it read like a
+  // disabled label. It goes back to "Copy result" so copying again is clear.
+  useEffect(() => {
+    if (copy !== 'copied') return;
+    const timer = window.setTimeout(() => {
+      setCopy('idle');
+    }, 2000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [copy]);
 
   async function copyResult(): Promise<void> {
     if (await copyText(result.shareText)) {

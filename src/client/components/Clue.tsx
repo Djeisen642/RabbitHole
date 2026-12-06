@@ -33,10 +33,16 @@ export function Clue({
           aria-controls={bodyId}
           onClick={onToggle}
         >
-          <span className="rh-clue-label">
-            {layer} · {CLUE_LABELS[clue.kind]}
+          {/* The preview goes under the label, not beside it: beside the
+              display font's wide labels it was cut to a word or two. */}
+          <span className="rh-clue-text">
+            <span className="rh-clue-label">
+              {layer} · {CLUE_LABELS[clue.kind]}
+            </span>
+            {open ? null : (
+              <span className="rh-clue-peek">{preview(clue)}</span>
+            )}
           </span>
-          {open ? null : <span className="rh-clue-peek">{preview(clue)}</span>}
           <svg className="rh-chevron" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M3 4.5 6 7.5 9 4.5" />
           </svg>
