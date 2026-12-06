@@ -11,6 +11,7 @@
  * with the sentence after them.
  */
 import removeMarkdown from 'remove-markdown';
+import { decodeEntities } from './filters';
 
 /** A reference-style link definition, like "[wp]: https://...". */
 const REF_DEFINITION =
@@ -23,15 +24,18 @@ const ESCAPABLE = '\\`*_{}[]()#+-.!>~^|';
 const hide = (c: string): string =>
   String.fromCharCode(0xe000 + ESCAPABLE.indexOf(c));
 const HIDDEN = /[\ue000-\ue0ff]/g;
+/** Zero-width characters Reddit users put on lines to space them out. */
+const ZERO_WIDTH = /\u200b|\u200c|\u200d|\u2060|\ufeff/g;
 
 export function plainText(markdown: string): string {
   const reddit = markdown
     .replace(/\r\n?/g, '\n')
-    .replace(/\u200b|\u200c|\u200d|\u2060|\ufeff/g, '')
-    .replace(/^\s*(?:&nbsp;|\u00a0)\s*$/gm, '')
+    .replace(ZERO_WIDTH, '')
+    .replace(/^\s*(?:&nbsp;|&#x200b;|\u00a0)\s*$/gim, '')
     .replace(REF_DEFINITION, '')
     .replace(REF_LABEL, '$1')
     .replace(/>!\s?([\s\S]*?)\s?!</g, '$1') // spoilers keep their text
+    .replace(/^[ \t]{0,3}(?:>[ \t]?)+/gm, '') // quotes, nested ones too
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(
       /^[ \t]*\|?(?:[ \t]*:?-{2,}:?[ \t]*\|)+[ \t]*(?::?-{2,}:?)?[ \t]*(?:\n|$)/gm,
@@ -43,15 +47,25 @@ export function plainText(markdown: string): string {
         .map((c) => c.trim())
         .join(' · ')
     ) // table rows
+    .replace(/^(.*\S.*)\n[ \t]*(?:=+|-+)[ \t]*$/gm, '$1') // setext headings
+    .replace(/^([ \t]*)\d+\)[ \t]+/gm, '$11. ') // "1)" lists read as "1."
+    .replace(/^([ \t]*[-*+][ \t]+)\[[ xX]\][ \t]+/gm, '$1') // task boxes
     .replace(/\^\(([^)]*)\)/g, '$1') // superscript ^(text)
-    .replace(/\\([\\`*_{}[\]()#+\-.!>~^|])/g, (_m, c: string) => hide(c));
-  return removeMarkdown(reddit, {
+    .replace(/(^|[\s(])\^(?=\S)/gm, '$1') // superscript ^word, not x^2
+    .replace(/\\([\\`*_{}[\]()#+\-.!>~^|])/g, (_m, c: string) => hide(c))
+    .replace(/(?<!~)~(?!~)/g, hide('~')); // "~5 min" isn't strikethrough
+  const options = {
     stripListLeaders: true,
     listUnicodeChar: '•',
     gfm: true,
     useImgAltText: false,
-  })
+  };
+  // A second pass catches emphasis nested inside emphasis.
+  return decodeEntities(
+    removeMarkdown(removeMarkdown(reddit, options), options)
+  )
     .replace(HIDDEN, (h) => ESCAPABLE.charAt(h.charCodeAt(0) - 0xe000))
+    .replace(ZERO_WIDTH, '')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/^[ \t]+|[ \t]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
