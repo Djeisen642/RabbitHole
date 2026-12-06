@@ -40,13 +40,18 @@ describe('POOL', () => {
 
   it('has a top-communities list that is valid, unique and by size', () => {
     expect(TOP_SUBS.length).toBeLessThanOrEqual(5000);
+    // One expect for the whole list: thousands of them are slow on a phone.
     const seen = new Set<string>();
+    const problems: string[] = [];
     TOP_SUBS.forEach(([name, members], i) => {
-      expect(name).toMatch(/^[A-Za-z0-9][A-Za-z0-9_]{1,20}$/);
-      expect(seen.has(name.toLowerCase()), `${name} twice`).toBe(false);
+      if (!/^[A-Za-z0-9][A-Za-z0-9_]{1,20}$/.test(name))
+        problems.push(`${name}: bad name`);
+      if (seen.has(name.toLowerCase())) problems.push(`${name}: twice`);
       seen.add(name.toLowerCase());
-      if (i > 0) expect(members).toBeLessThanOrEqual(TOP_SUBS[i - 1]?.[1] ?? 0);
+      if (i > 0 && members > (TOP_SUBS[i - 1]?.[1] ?? 0))
+        problems.push(`${name}: out of order`);
     });
+    expect(problems).toEqual([]);
   });
 
   it('has topic words only for communities a player can guess', () => {
