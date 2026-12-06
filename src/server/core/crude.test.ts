@@ -4,7 +4,7 @@ import { bleep, isCrude } from './crude';
 describe('bleep', () => {
   it('stars all but the first letter of swears and slurs', () => {
     expect(bleep('What the fuck is this?')).toBe('What the f*** is this?');
-    expect(bleep('Total BULLSHIT.')).toBe('Total BULLS***.');
+    expect(bleep('Total BULLSHIT.')).toBe('Total B*******.');
     expect(bleep('a shitty asshole')).toBe('a s***ty a******');
   });
 
@@ -30,6 +30,59 @@ describe('bleep', () => {
 
   it('leaves text that is already starred alone', () => {
     expect(bleep('f**k')).toBe('f**k');
+  });
+});
+
+describe('bleep edge cases', () => {
+  it.each([
+    ['a Cyrillic look-alike letter', 'what the fu\u0441k', 'what the f***'],
+    ['fullwidth letters', '\uff46\uff55\uff43\uff4b this', '\uff46*** this'],
+    ['a zero-width space inside', 'fu\u200bck this', 'f*** this'],
+    ['an accented letter', 'f\u00fcck this', 'f*** this'],
+    ['Markdown italics and bold', '_shit_ and **fuck**', '_s***_ and **f*****'],
+    ['a CamelCase hashtag', '#ShitShow', '#S***Show'],
+    [
+      'contractions',
+      "fuckin' great, shit's broken",
+      "f***in' great, s***'s broken",
+    ],
+    [
+      'emoji right against it',
+      '\u{1F4A9}shit\u{1F4A9}',
+      '\u{1F4A9}s***\u{1F4A9}',
+    ],
+    ['digits only', '5h17', '5***'],
+    ['mixed separators', 'f-u.c k', 'f-*.* *'],
+    ['capitals spelled out', 'S H I T', 'S * * *'],
+    ['a phonetic spelling', 'phuck', 'p****'],
+    ['a longer compound', 'bullshitter', 'b*******ter'],
+    ['a community link', 'see r/fuckcars', 'see r/f***cars'],
+    [
+      'a web address',
+      'https://example.com/shit-list',
+      'https://example.com/s***-list',
+    ],
+    ['an insult that is also car jargon', 'you retard', 'you r*****'],
+  ])('bleeps %s', (_case, text, bleeped) => {
+    expect(bleep(text)).toBe(bleeped);
+  });
+
+  it.each([
+    ['a dog breed', 'my Shih Tzu puppy'],
+    ['words that only look like a slur', 'a snigger, niggardly'],
+    [
+      'names and a tree that start like one',
+      'Fagus sylvatica, Fagan, Federico Faggin',
+    ],
+    ['car jargon', 'retard the ignition timing, change the tranny fluid'],
+    [
+      'initials and spaced-out prose',
+      'S.H. Smith and H.I.T. training, I a m s o b o r e d',
+    ],
+    ['place names', 'Cockermouth, Penistone'],
+    ['text the poster already starred', 'sh*t'],
+  ])('leaves %s alone', (_case, text) => {
+    expect(bleep(text)).toBe(text);
   });
 });
 

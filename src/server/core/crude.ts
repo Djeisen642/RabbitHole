@@ -27,7 +27,6 @@ const BLEEPED = new Set([
   'bitch',
   'twat',
   'nigger',
-  'fag',
   'kike',
   'retard',
   'tranny',
@@ -49,25 +48,54 @@ const dataset = new DataSet<{ originalWord: string }>()
   .addPhrase((phrase) =>
     phrase.setMetadata({ originalWord: 'wetback' }).addPattern(pattern`wetback`)
   )
+  // obscenity's own "fag" matches any word starting with it (Fagan, Fagus).
+  .addPhrase((phrase) =>
+    phrase
+      .setMetadata({ originalWord: 'fag' })
+      .addPattern(pattern`|fag|`)
+      .addPattern(pattern`|fags|`)
+      .addPattern(pattern`faggot`)
+      .addPattern(pattern`fggot`)
+  )
+  // "Retard" and "tranny" are also car jargon (ignition timing, the
+  // transmission), which mechanic and car subs use all the time.
   .addPhrase((phrase) =>
     phrase
       .setMetadata({ originalWord: 'retard' })
       .addWhitelistedTerm('retardant')
       .addWhitelistedTerm('retardation')
+      .addWhitelistedTerm('retard the')
+      .addWhitelistedTerm('retarded timing')
+      .addWhitelistedTerm('timing retard')
+      .addWhitelistedTerm('ignition retard')
+      .addWhitelistedTerm('spark retard')
+  )
+  .addPhrase((phrase) =>
+    phrase
+      .setMetadata({ originalWord: 'tranny' })
+      .addWhitelistedTerm('tranny fluid')
+      .addWhitelistedTerm('tranny cooler')
+      .addWhitelistedTerm('tranny swap')
+      .addWhitelistedTerm('tranny shop')
   )
   // obscenity also counts a bare "fu" as a swear; here it's usually a name
   // ("Fu Manchu") or kung fu.
   .addPhrase((phrase) =>
-    phrase.setMetadata({ originalWord: 'fuck' }).addWhitelistedTerm('fu')
+    phrase
+      .setMetadata({ originalWord: 'fuck' })
+      .addPattern(pattern`|phuck`)
+      .addWhitelistedTerm('fu')
   )
   .addPhrase((phrase) =>
     phrase
       .setMetadata({ originalWord: 'nigger' })
       .addWhitelistedTerm('samsunggalaxy')
+      .addWhitelistedTerm('niggardly')
   )
   .addPhrase((phrase) =>
     phrase
       .setMetadata({ originalWord: 'shit' })
+      .addPattern(pattern`bullshit`)
       .addWhitelistedTerm('shiitake')
       .addWhitelistedTerm('shitake')
   );
@@ -120,13 +148,25 @@ function bleepSpelled(text: string): string {
   );
 }
 
+/** Zero-width and soft-hyphen characters hidden inside a word ("fu\u200bck"). */
+const INVISIBLE = /[\u00ad\u200b-\u200f\u2060\ufeff]/g;
+
+/**
+ * obscenity reads "_" as part of a word, so "_shit_" (Markdown italics)
+ * slips past its word edges. Match on a copy with underscores as spaces:
+ * same length, so the match positions still fit the original.
+ */
+function matches(text: string) {
+  return matcher.getAllMatches(text.replace(/_/g, ' '));
+}
+
 /** Keep the first letter and star the rest: "fucking" becomes "f***ing". */
 export function bleep(text: string): string {
-  const spelled = bleepSpelled(text);
-  return censor.applyTo(spelled, matcher.getAllMatches(spelled));
+  const spelled = bleepSpelled(text.replace(INVISIBLE, ''));
+  return censor.applyTo(spelled, matches(spelled));
 }
 
 /** Whether a single word is one the game bleeps. */
 export function isCrude(word: string): boolean {
-  return matcher.hasMatch(word) || bleepSpelled(word) !== word;
+  return bleep(word) !== word.replace(INVISIBLE, '');
 }
