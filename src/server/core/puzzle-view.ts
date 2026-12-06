@@ -25,6 +25,7 @@ import type { ClueKind, Streak } from '../../shared/game/rules';
 import { needsTypingIntro } from '../../shared/game/learning';
 import { commentLink, postLink, shareText } from '../../shared/game/share';
 import { bleep, isCrude } from './crude';
+import { plainText } from './markdown';
 import { maskSpelledOut, unmask } from './filters';
 import type { StoredCandidate, StoredPuzzle } from './puzzle-store';
 import { sameSub } from './round';
@@ -140,7 +141,7 @@ export function puzzleView(args: {
       ? {
           ...candidate.post,
           title: reveal(bleep(candidate.post.title)),
-          body: reveal(bleep(candidate.post.body)),
+          body: reveal(bleep(plainText(candidate.post.body))),
         }
       : removedPost(puzzle.date),
     clueKinds: [...round.clues],
@@ -208,10 +209,10 @@ export function clueView(
       return {
         kind,
         ...candidate.topComment,
-        body: bleep(candidate.topComment.body),
+        body: bleep(plainText(candidate.topComment.body)),
       };
     case 'about':
-      return { kind, text: bleep(puzzle.about) };
+      return { kind, text: bleep(plainText(puzzle.about)) };
     case 'jargon':
       // Puzzles stored before crude words were dropped may still hold one.
       return { kind, words: puzzle.jargon.filter((w) => !isCrude(w)) };
