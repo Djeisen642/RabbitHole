@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { POOL } from './pool';
-import { POOL_MEANINGS, SPELLED_OUT, poolMeaning } from './pool-meanings';
+import {
+  POOL_MEANINGS,
+  SHORT_FORMS,
+  SPELLED_OUT,
+  poolMeaning,
+} from './pool-meanings';
 
-describe('POOL_MEANINGS and SPELLED_OUT', () => {
+describe('POOL_MEANINGS, SPELLED_OUT and SHORT_FORMS', () => {
   it('only cover names that are in the answer pool', () => {
     const names = new Set(POOL.map((entry) => entry.name));
     for (const key of [
       ...Object.keys(POOL_MEANINGS),
       ...Object.keys(SPELLED_OUT),
+      ...Object.keys(SHORT_FORMS),
     ])
       expect(names).toContain(key);
   });

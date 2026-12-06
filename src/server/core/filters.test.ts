@@ -119,7 +119,29 @@ describe('maskSpelledOut and unmask', () => {
     expect(maskSpelledOut('Brazilian jiu-jitsu', 'bjj')).toBe('?????');
   });
 
+  it('masks a short form in capitals only, and not in shouted text', () => {
+    const fasting = (text: string): string =>
+      maskSpelledOut(text, 'intermittentfasting');
+    expect(
+      fasting('Started IF last month. If it works, 16:8 IF for life')
+    ).toBe('Started ????? last month. If it works, 16:8 ????? for life');
+    expect(fasting("IF'ing again")).toBe('????? again');
+    expect(fasting('WHAT IF I skip breakfast? IF OMAD')).toBe(
+      'WHAT IF I skip breakfast? IF OMAD'
+    );
+    expect(maskSpelledOut('[WP] A dragon', 'WritingPrompts')).toBe(
+      '[?????] A dragon'
+    );
+    expect(maskSpelledOut('My AT thru hike, on AT&T', 'AppalachianTrail')).toBe(
+      'My ????? thru hike, on AT&T'
+    );
+    expect(
+      maskSpelledOut('Two EVs and an EV charger', 'electricvehicles')
+    ).toBe('Two ????? and an ????? charger');
+  });
+
   it('leaves other answers and other text alone', () => {
+    expect(maskSpelledOut('Started IF', 'Cooking')).toBe('Started IF');
     expect(maskSpelledOut('Humanity, F*** Yeah', 'Cooking')).toBe(
       'Humanity, F*** Yeah'
     );
