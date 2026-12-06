@@ -2,8 +2,6 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type {
   ErrorResponse,
-  JoinOffer,
-  JoinResponse,
   PuzzleResponse,
   SuggestResponse,
 } from '../../shared/api';
@@ -19,7 +17,6 @@ import { readPoolCheck } from '../core/pool-check';
 import type { PoolCheckReport } from '../core/pool-check';
 import { dailyPostUrl } from '../core/daily-post';
 import { giveStreakFlair, playerAvatar } from '../core/player-look';
-import { hasJoined, joinCommunity } from '../core/join';
 import { playDay } from '../core/post-day';
 import type { PlayDay } from '../core/post-day';
 import { wrongGuessChart } from '../core/day-stats';
@@ -68,13 +65,10 @@ export function createApi(deps: Deps): Hono {
     served: Served
   ): Promise<PuzzleResponse> {
     const done = player.round.status !== 'playing';
-    const [chart, avatarUrl, joined] = await Promise.all([
+    const [chart, avatarUrl] = await Promise.all([
       done ? wrongGuessChart(deps, day.date) : null,
       done && user ? playerAvatar(deps, user) : null,
-      done && user ? hasJoined(deps, user) : null,
     ]);
-    const join: JoinOffer | null =
-      joined === null ? null : { community: deps.communityName(), joined };
     return puzzleView({
       puzzle: served.puzzle,
       candidate: served.candidate,
@@ -85,8 +79,8 @@ export function createApi(deps: Deps): Hono {
       username: user?.username ?? null,
       chart,
       postUrl: deps.postUrl(),
+      home: deps.home(),
       avatarUrl,
-      join,
     });
   }
 
@@ -175,24 +169,6 @@ export function createApi(deps: Deps): Hono {
     } catch (error) {
       console.error('POST /api/choices failed', error);
       return fail(c, 500, 'Something went wrong. Try again.');
-    }
-  });
-
-  // "Join r/abbit_hole" on the result card, so tomorrow's puzzle shows up
-  // in the player's feed.
-  api.post('/join', async (c) => {
-    try {
-      const user = await deps.user();
-      if (!user) return fail(c, 401, 'Log in to join the community.');
-      await joinCommunity(deps, user);
-      return c.json<JoinResponse>({ type: 'join', joined: true });
-    } catch (error) {
-      console.error('POST /api/join failed', error);
-      return fail(
-        c,
-        500,
-        'Couldn’t join just now. Try the Join button at the top of the community.'
-      );
     }
   });
 

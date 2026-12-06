@@ -53,6 +53,8 @@ export type RoundResult = {
   avatarUrl: string | null;
   /** The post the round was played in, for its comments, or null. */
   postUrl: string | null;
+  /** The game's own community, linked so players can join for tomorrow's. */
+  home: { community: string; url: string };
   /**
    * Where today's post and top comment came from, with who wrote them
    * (null when deleted or unknown). Null when the day's puzzle changed.
@@ -69,16 +71,7 @@ export type RoundResult = {
     topPostUrl: string | null;
     topPostAuthor: string | null;
   } | null;
-  join: JoinOffer | null;
 };
-
-/**
- * The offer to join the app's community on the result card. Null when
- * logged out.
- */
-export type JoinOffer = { community: string; joined: boolean };
-
-export type JoinResponse = { type: 'join'; joined: true };
 
 export type PuzzleResponse = {
   type: 'puzzle';

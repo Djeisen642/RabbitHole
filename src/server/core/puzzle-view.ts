@@ -5,7 +5,6 @@
 import type {
   ClueView,
   GuessView,
-  JoinOffer,
   PostCard,
   PuzzleResponse,
   RoundResult,
@@ -60,10 +59,10 @@ export function puzzleView(args: {
   chart: { bars: WrongGuessBar[]; players: number } | null;
   /** The post the round is played in, for the share text's link. */
   postUrl: string | null;
+  /** The game's own community, for the join link. */
+  home: { community: string; url: string };
   /** The player's snoovatar, for a finished round. */
   avatarUrl: string | null;
-  /** The join-the-community offer, for a finished round. */
-  join: JoinOffer | null;
 }): PuzzleResponse {
   const {
     puzzle,
@@ -76,7 +75,7 @@ export function puzzleView(args: {
     chart,
     postUrl,
     avatarUrl,
-    join,
+    home,
   } = args;
   const { round } = player;
   // A finished round keeps the answer it was played against. If the day
@@ -112,7 +111,7 @@ export function puzzleView(args: {
           }),
           avatarUrl,
           postUrl,
-          join,
+          home,
           credit: ownPuzzle
             ? credit(
                 round.answer,

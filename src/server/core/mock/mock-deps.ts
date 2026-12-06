@@ -17,8 +17,6 @@ export type MockDeps = Deps & {
   notices: { subject: string; markdown: string }[];
   /** Flair set, by username. */
   flairs: Map<string, string>;
-  /** Usernames that joined the community. */
-  joined: string[];
   store: Store;
   setUser(user: User | null): void;
   /** The post requests come from (null: none, so today's puzzle). */
@@ -53,7 +51,6 @@ export function createMockDeps(
   const pinned: MockDeps['pinned'] = [];
   const notices: MockDeps['notices'] = [];
   const flairs = new Map<string, string>();
-  const joined: string[] = [];
   const deps: MockDeps = {
     // Keys expire by the mock clock, so tests can move time past a TTL.
     store: new MemoryStore(() => now),
@@ -64,10 +61,13 @@ export function createMockDeps(
     pinned,
     notices,
     flairs,
-    joined,
     user: () => Promise.resolve(user),
     // A made-up post, so the share text has a link line in mock mode too.
     postUrl: () => MOCK_POST_URL,
+    home: () => ({
+      community: 'abbit_hole',
+      url: 'https://www.reddit.com/r/abbit_hole/',
+    }),
     postId: () => currentPost,
     postTitle: (id) =>
       Promise.resolve(posts.find((p) => p.id === id)?.title ?? null),
@@ -78,11 +78,6 @@ export function createMockDeps(
       const url = `https://www.reddit.com/r/abbit_hole/comments/${id.slice(3)}/`;
       posts.push({ id, title, url });
       return Promise.resolve({ id, url });
-    },
-    communityName: () => 'abbit_hole',
-    joinCommunity() {
-      if (user) joined.push(user.username);
-      return Promise.resolve();
     },
     setFlair(username, text) {
       flairs.set(username, text);

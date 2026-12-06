@@ -441,6 +441,10 @@ describe('the player on Reddit', () => {
       'https://i.redd.it/snoovatar/mock_player.png'
     );
     expect(body.result?.postUrl).toBe(MOCK_POST_URL);
+    expect(body.result?.home).toEqual({
+      community: 'abbit_hole',
+      url: 'https://www.reddit.com/r/abbit_hole/',
+    });
   });
 
   it('still finishes the round when flair or the snoovatar fails', async () => {
@@ -452,46 +456,6 @@ describe('the player on Reddit', () => {
     if (body.type !== 'puzzle') throw new Error('expected a puzzle');
     expect(body.status).toBe('solved');
     expect(body.result?.avatarUrl).toBeNull();
-  });
-});
-
-describe('joining the community', () => {
-  const join = async (app: ReturnType<typeof createApi>) =>
-    app.request('/join', { method: 'POST' });
-
-  it('is offered on the result, and remembered once taken', async () => {
-    const { deps, get, guess } = await setup('Breadit');
-    expect(puzzle((await get('/puzzle')).body).result).toBeNull();
-    const done = puzzle((await guess('Breadit')).body);
-    expect(done.result?.join).toEqual({
-      community: 'abbit_hole',
-      joined: false,
-    });
-    const res = await join(createApi(deps));
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ type: 'join', joined: true });
-    expect(deps.joined).toEqual(['mock_player']);
-    expect(puzzle((await get('/puzzle')).body).result?.join).toEqual({
-      community: 'abbit_hole',
-      joined: true,
-    });
-  });
-
-  it('needs a logged-in player', async () => {
-    const { deps } = await setup();
-    deps.setUser(null);
-    expect((await join(createApi(deps))).status).toBe(401);
-    expect(deps.joined).toEqual([]);
-  });
-
-  it('says so when Reddit refuses, and does not count it as joined', async () => {
-    const { deps, get, guess } = await setup('Breadit');
-    await guess('Breadit');
-    deps.joinCommunity = () => Promise.reject(new Error('no scope'));
-    expect((await join(createApi(deps))).status).toBe(500);
-    expect(puzzle((await get('/puzzle')).body).result?.join?.joined).toBe(
-      false
-    );
   });
 });
 

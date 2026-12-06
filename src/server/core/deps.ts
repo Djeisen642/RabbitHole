@@ -24,6 +24,8 @@ export type Deps = {
    * null when the request didn't come from a post.
    */
   postUrl(): string | null;
+  /** The community the app runs in, which players can join. */
+  home(): { community: string; url: string };
   /** The id of the post the request came from, or null when there is none. */
   postId(): string | null;
   /** A post's title, or null when it can't be found. */
@@ -37,10 +39,6 @@ export type Deps = {
   newSalt(): string;
   /** Make a post in the app's community; returns its id and link. */
   createPost(title: string): Promise<{ id: string; url: string }>;
-  /** The community the app runs in, without "r/". */
-  communityName(): string;
-  /** Subscribe the signed-in user to the app's community. */
-  joinCommunity(): Promise<void>;
   /** Set a user's flair text in the app's community. */
   setFlair(username: string, text: string): Promise<void>;
   /** A user's snoovatar image, or null when they have none. */

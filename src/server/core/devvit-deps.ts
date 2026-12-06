@@ -34,6 +34,10 @@ export function createDevvitDeps(mode: SourceMode): Deps {
       const { postId, subredditName } = context;
       return postId ? postLink(subredditName, postId) : null;
     },
+    home() {
+      const community = context.subredditName;
+      return { community, url: `https://www.reddit.com/r/${community}/` };
+    },
     postId() {
       return context.postId ?? null;
     },
@@ -58,13 +62,6 @@ export function createDevvitDeps(mode: SourceMode): Deps {
     async createPost(title) {
       const post = await reddit.submitCustomPost({ title });
       return { id: post.id, url: postLink(context.subredditName, post.id) };
-    },
-    communityName() {
-      return context.subredditName;
-    },
-    async joinCommunity() {
-      // Runs as the player (permissions.reddit.asUser in devvit.json).
-      await reddit.subscribeToCurrentSubreddit();
     },
     async setFlair(username, text) {
       await reddit.setUserFlair({
