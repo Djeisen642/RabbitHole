@@ -221,6 +221,8 @@ describe('suggest', () => {
     ]);
     // "chess" is a name, so it outranks subs whose topic is chess-like.
     expect(suggest('chess', CURATED)[0]).toBe('chess');
+    // An alias typed in full comes first, ahead of names starting with it.
+    expect(suggest('mil')[0]).toBe('JUSTNOMIL');
     const food = suggest('food', CURATED);
     expect(food).toHaveLength(SUGGEST_LIMIT);
     for (const name of food)

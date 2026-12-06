@@ -231,6 +231,23 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
   return index;
 }
 
+const spellingMaps = new WeakMap<readonly PoolEntry[], Map<string, string>>();
+
+/** Each normalized name and alias in a pool, to the name it spells. */
+function spellingsFor(pool: readonly PoolEntry[]): Map<string, string> {
+  let map = spellingMaps.get(pool);
+  if (!map) {
+    map = new Map();
+    for (const entry of pool)
+      for (const s of spellings(entry)) if (!map.has(s)) map.set(s, entry.name);
+    // A name wins over another entry's alias, as in findEntry.
+    for (const entry of pool)
+      map.set(normalizeSubreddit(entry.name), entry.name);
+    spellingMaps.set(pool, map);
+  }
+  return map;
+}
+
 /**
  * Up to SUGGEST_LIMIT pool names for typed text of at least
  * SUGGEST_MIN_CHARS characters, found with MiniSearch. Results come in
@@ -246,8 +263,9 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
  * 5. as 2, allowing one edit in typed words of TYPO_MIN_CHARS letters or
  *    more ("keybords").
  *
- * Shorter input returns nothing, and the limit keeps the pool from being
- * listed.
+ * A name or alias typed in full comes first ("mil" puts JUSTNOMIL ahead of
+ * the many names starting with mil). Shorter input returns nothing, and the
+ * limit keeps the pool from being listed.
  */
 export function suggest(
   input: string,
@@ -291,6 +309,8 @@ export function suggest(
   const add = (name: string): void => {
     if (names.length < SUGGEST_LIMIT && !names.includes(name)) names.push(name);
   };
+  const exact = spellingsFor(pool).get(flat);
+  if (exact) add(exact);
   for (const hit of tiers.slice(0, 3).flat()) add(String(hit['name']));
   const before = names.length;
   for (const hit of tiers[3] ?? []) add(String(hit['name']));

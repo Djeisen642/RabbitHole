@@ -113,6 +113,7 @@ export const SHORT_FORMS: Readonly<Record<string, readonly string[]>> = {
   MachineLearning: ['ML'],
   RealTimeStrategy: ['RTS'],
   humanresources: ['HR'],
+  JUSTNOMIL: ['MIL', 'MILs'],
 };
 
 /** The pattern for an answer's short forms, if it has any. */

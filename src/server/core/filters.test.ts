@@ -138,6 +138,9 @@ describe('maskSpelledOut and unmask', () => {
     expect(
       maskSpelledOut('Two EVs and an EV charger', 'electricvehicles')
     ).toBe('Two ????? and an ????? charger');
+    expect(maskSpelledOut('My MIL and both MILs', 'JUSTNOMIL')).toBe(
+      'My ????? and both ?????'
+    );
   });
 
   it('leaves other answers and other text alone', () => {
