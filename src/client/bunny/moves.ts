@@ -37,27 +37,47 @@ export type MoveName =
 
 /** Idle for this long and the bunny starts thumping. */
 export const QUIET_MS = 15000;
-/** Share of idle beats that are an ear scratch instead of a twitch. */
-export const SCRATCH_CHANCE = 0.18;
+/**
+ * The chance of a rare reaction after `misses` tries without one: zero right
+ * after it happens, then `step` higher with each try that misses, up to 1.
+ * Plain coin flips cluster (two in a row, then a long dry spell); this
+ * spaces them out. A bigger step means a higher long-run rate.
+ */
+export function rampChance(step: number, misses: number): number {
+  return Math.min(1, step * Math.max(0, misses));
+}
 
-/** Which idle move to play, given how long things have been quiet and a
- * random roll in [0, 1). Scratches are occasional, twitches the norm. */
+/** How much the scratch chance climbs per idle beat without one: about one
+ * beat in five or six is a scratch, never two in a row, and never more than
+ * 15 twitches between scratches. */
+export const SCRATCH_STEP = 0.07;
+
+/** Which idle move to play, given how long things have been quiet, how many
+ * beats since the last scratch, and a random roll in [0, 1). Scratches are
+ * occasional, twitches the norm. */
 export function idleMove(
   quietFor: number,
+  misses: number,
   roll: number
 ): 'thump' | 'scratch' | 'twitch' {
   if (quietFor > QUIET_MS) return 'thump';
-  return roll < SCRATCH_CHANCE ? 'scratch' : 'twitch';
+  return roll < rampChance(SCRATCH_STEP, misses) ? 'scratch' : 'twitch';
 }
 
-/** After a lost round, the share of taps that try to dive into the hole and
- * end in a heap on top of it instead of a perk. */
-export const FUMBLE_CHANCE = 0.35;
+/** After a lost round, how much the fumble chance climbs per plain tap:
+ * about a third of taps heap the bunny on the hole instead of a perk, never
+ * two in a row and never more than three plain taps apart. */
+export const FUMBLE_STEP = 0.35;
 
 /** Whether a tap is a fumbled dive: only after a loss, only out of the hole,
- * and only some of the time (`roll` in [0, 1)). */
-export function fumbles(lost: boolean, inHole: boolean, roll: number): boolean {
-  return lost && !inHole && roll < FUMBLE_CHANCE;
+ * and more likely with each plain tap since the last one (`roll` in [0, 1)). */
+export function fumbles(
+  lost: boolean,
+  inHole: boolean,
+  misses: number,
+  roll: number
+): boolean {
+  return lost && !inHole && roll < rampChance(FUMBLE_STEP, misses);
 }
 
 /** After a pet finishes, further taps are ignored for this long so that

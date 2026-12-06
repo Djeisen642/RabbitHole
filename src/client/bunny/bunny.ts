@@ -115,6 +115,10 @@ export function createBunny(
   const hidden = (): Pose => peekPose(spot, hole, ground, 0);
   let pose: Pose = inHole ? hidden() : { ...REST };
   let petReadyAt = 0;
+  // Tries since the last fumble and the last scratch, so each comes spread
+  // out (see rampChance). Starting at 1 lets the first try have a chance.
+  let fumbleMisses = 1;
+  let scratchMisses = 1;
   let busy = false;
   let token = 0; // bumps to cancel a running move
   let destroyed = false;
@@ -346,9 +350,13 @@ export function createBunny(
 
   // A tap. Reduced motion fades to the pose and back, like travel and dive.
   async function petMove(m: number, lost: boolean): Promise<void> {
-    if (!reduced && fumbles(lost, inHole, Math.random())) {
-      await fumble(m);
-      return;
+    if (!reduced && lost && !inHole) {
+      if (fumbles(lost, inHole, fumbleMisses, Math.random())) {
+        fumbleMisses = 0;
+        await fumble(m);
+        return;
+      }
+      fumbleMisses += 1;
     }
     if (reduced) {
       await fadeSwap(() => {
@@ -527,8 +535,14 @@ export function createBunny(
     idleTimer = window.setTimeout(
       () => {
         if (!busy && !inHole) {
-          const next = idleMove(performance.now() - lastAction, Math.random());
+          const next = idleMove(
+            performance.now() - lastAction,
+            scratchMisses,
+            Math.random()
+          );
           if (next === 'thump') lastAction = performance.now();
+          if (next === 'scratch') scratchMisses = 0;
+          if (next === 'twitch') scratchMisses += 1;
           void moves[next]();
         }
         scheduleIdle();
