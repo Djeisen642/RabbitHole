@@ -3,6 +3,7 @@
  * no Reddit or Redis calls, so every rule here is unit tested.
  */
 import { normalizeSubreddit } from '../../shared/game/rules';
+import { isCrude } from './crude';
 import type { PoolEntry } from '../../shared/pool';
 import type { SourceComment, SourcePost, SubredditFacts } from './source';
 
@@ -493,6 +494,7 @@ export function jargonWords(
             w.length >= 4 &&
             !/^\d+$/.test(w) &&
             !COMMON_WORDS.has(w) &&
+            !isCrude(w) &&
             !containsGiveaway(w, entry)
         )
     );
