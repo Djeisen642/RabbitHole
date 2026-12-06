@@ -11,6 +11,7 @@ import {
   topicsOf,
 } from './pool';
 import type { PoolEntry } from './pool';
+import { POOL_MEANINGS } from './pool-meanings';
 import { POOL_TOPICS } from './pool-topics';
 import { TOP_SUBS } from './top-subs-data';
 
@@ -50,6 +51,11 @@ describe('POOL', () => {
     const names = new Set(GUESSABLE.map((e) => e.name));
     for (const name of Object.keys(POOL_TOPICS))
       expect(names.has(name), `${name} is not in the pool`).toBe(true);
+  });
+
+  it('has topic words for every name with a meaning line', () => {
+    for (const name of Object.keys(POOL_MEANINGS))
+      expect(POOL_TOPICS[name], name).toBeDefined();
   });
 
   it('has topic words that add to each name instead of repeating it', () => {
@@ -154,6 +160,9 @@ describe('suggest', () => {
     expect(suggest('kimchi', CURATED)).toEqual(['fermentation']);
     expect(suggest('sanderson', CURATED)).toEqual(['Cosmere']);
     expect(suggest('ham radio', CURATED)).toEqual(['amateurradio']);
+    expect(suggest('mother', CURATED)).toContain('JUSTNOMIL');
+    expect(suggest('mother in law', CURATED)).toEqual(['JUSTNOMIL']);
+    expect(suggest('in-law', CURATED)).toEqual(['JUSTNOMIL']);
     // "chess" is a name, so it outranks subs whose topic is chess-like.
     expect(suggest('chess', CURATED)[0]).toBe('chess');
     const food = suggest('food', CURATED);
