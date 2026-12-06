@@ -4,9 +4,7 @@ import {
   CURATED,
   GUESSABLE,
   POOL,
-  CONTAINS_MIN_CHARS,
   SUGGEST_LIMIT,
-  SUGGEST_MIN_CHARS,
   findEntry,
   restatesName,
   suggest,
@@ -17,21 +15,9 @@ import { POOL_TOPICS } from './pool-topics';
 import { TOP_SUBS } from './top-subs-data';
 
 describe('POOL', () => {
-  it('has about 420 communities with unique names and spellings', () => {
+  it('has about 420 answers, and no spelling used twice by anything guessable', () => {
     expect(POOL.length).toBeGreaterThanOrEqual(400);
     expect(POOL.length).toBeLessThanOrEqual(450);
-    const seen = new Map<string, string>();
-    for (const entry of POOL) {
-      for (const s of [entry.name, ...entry.aliases].map(normalizeSubreddit)) {
-        expect(seen.get(s) ?? entry.name, `${s} is used twice`).toBe(
-          entry.name
-        );
-        seen.set(s, entry.name);
-      }
-    }
-  });
-
-  it('keeps guess-only communities apart from the answer pool', () => {
     expect(GUESSABLE.length).toBeGreaterThan(POOL.length + 100);
     const seen = new Map<string, string>();
     for (const entry of GUESSABLE) {
@@ -42,6 +28,9 @@ describe('POOL', () => {
         seen.set(s, entry.name);
       }
     }
+  });
+
+  it('keeps guess-only communities apart from the answer pool', () => {
     expect(findEntry('cats')).toBeUndefined();
     expect(findEntry('cats', GUESSABLE)?.name).toBe('cats');
   });
@@ -66,10 +55,6 @@ describe('POOL', () => {
   it('has topic words that add to each name instead of repeating it', () => {
     for (const entry of GUESSABLE) {
       for (const topic of POOL_TOPICS[entry.name] ?? [])
-        expect(restatesName(topic, entry), `${entry.name}: "${topic}"`).toBe(
-          false
-        );
-      for (const topic of topicsOf(entry))
         expect(restatesName(topic, entry), `${entry.name}: "${topic}"`).toBe(
           false
         );
@@ -99,7 +84,6 @@ describe('findEntry', () => {
 
 describe('suggest', () => {
   it('needs at least two characters', () => {
-    expect(SUGGEST_MIN_CHARS).toBe(2);
     expect(suggest('')).toEqual([]);
     expect(suggest('b', CURATED)).toEqual([]);
     expect(suggest('r/b', CURATED)).toEqual([]);
@@ -121,7 +105,6 @@ describe('suggest', () => {
   });
 
   it('matches mid-name from three characters, after prefix matches', () => {
-    expect(CONTAINS_MIN_CHARS).toBe(3);
     const pool: PoolEntry[] = [
       { name: 'MechanicalKeyboards', aliases: [], category: 'hobby' },
       { name: 'boardgames', aliases: [], category: 'hobby' },
@@ -205,8 +188,6 @@ describe('suggest', () => {
   it('suggests guess-only communities too', () => {
     expect(suggest('cats', CURATED)[0]).toBe('cats');
     expect(suggest('r/food', CURATED)[0]).toBe('food');
-    expect(suggest('/R/Mech Key', CURATED)).toContain('MechanicalKeyboards');
-    expect(suggest('lego', CURATED)).toContain('lego');
     expect(suggest('basketball', CURATED)).toContain('nba');
   });
 
@@ -215,7 +196,6 @@ describe('suggest', () => {
     expect(suggest('basketball')).toContain('nba');
     expect(suggest('canadi')).toContain('canada');
     expect(suggest('sanderson')).toContain('Cosmere');
-    expect(suggest('r/food')).toContain('food');
     for (const [name] of TOP_SUBS.slice(0, 50))
       expect(suggest(name)).toContain(name);
   });

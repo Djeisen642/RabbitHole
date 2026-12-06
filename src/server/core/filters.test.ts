@@ -8,7 +8,6 @@ import {
   MIN_TEXT_POSTS,
   MIN_TITLE_ONLY_CHARS,
   containsGiveaway,
-  isTextPost,
   jargonWords,
   looksLikeMeta,
   looksLikeNews,
@@ -265,24 +264,6 @@ describe('postProblem', () => {
   });
 });
 
-describe('isTextPost', () => {
-  it('counts a title-only post as text when the title is long enough', () => {
-    expect(
-      isTextPost(post({ body: '', title: 'x'.repeat(MIN_TITLE_ONLY_CHARS) }))
-    ).toBe(true);
-    expect(
-      isTextPost(
-        post({ body: '', title: 'x'.repeat(MIN_TITLE_ONLY_CHARS - 1) })
-      )
-    ).toBe(false);
-  });
-
-  it('still requires a self post that is not removed or deleted', () => {
-    expect(isTextPost(post({ isSelf: false }))).toBe(false);
-    expect(isTextPost(post({ body: '[removed]' }))).toBe(false);
-  });
-});
-
 describe('looksLikeNews', () => {
   it('matches whole keywords in the title or flair', () => {
     expect(looksLikeNews('Minister resigns', null)).toBe(true);
@@ -354,6 +335,21 @@ describe('subredditProblem', () => {
         posts.map((p) => ({ ...p, isSelf: false, body: '' }))
       )
     ).toMatch(/text posts/);
+    // A title-only post counts when its title carries it, a removed one never.
+    const titleOnly = (title: string) =>
+      posts.map((p) => ({ ...p, body: '', title }));
+    expect(
+      subredditProblem(facts(), titleOnly('x'.repeat(MIN_TITLE_ONLY_CHARS)))
+    ).toBeNull();
+    expect(
+      subredditProblem(facts(), titleOnly('x'.repeat(MIN_TITLE_ONLY_CHARS - 1)))
+    ).toMatch(/text posts/);
+    expect(
+      subredditProblem(
+        facts(),
+        posts.map((p) => ({ ...p, body: '[removed]' }))
+      )
+    ).toMatch(/text posts/);
   });
 });
 
@@ -418,6 +414,20 @@ describe('pickTopComment', () => {
     expect(picked?.body).toBe(
       `${Array.from({ length: MAX_COMMENT_WORDS }, (_, i) => `word${String(i)}`).join(' ')}…`
     );
+  });
+
+  it('cuts a comment of long words at a word break under MAX_COMMENT_CHARS', () => {
+    const long = Array.from(
+      { length: 12 },
+      (_, i) => `https://example.com/${'x'.repeat(40)}/${String(i)}`
+    ).join(' ');
+    const picked = pickTopComment([comment({ body: long })], breadit);
+    expect(picked).not.toBeNull();
+    const body = picked?.body ?? '';
+    expect(body.length).toBeLessThanOrEqual(MAX_COMMENT_CHARS + 1);
+    expect(body.endsWith('…')).toBe(true);
+    expect(long.startsWith(body.slice(0, -1))).toBe(true);
+    expect(body.slice(0, -1).endsWith(' ')).toBe(false);
   });
 
   it('skips a comment that still names the sub after masking', () => {
@@ -564,31 +574,6 @@ describe('jargonWords', () => {
     expect(words).not.toContain('cast');
     expect(words).not.toContain('iron');
     expect(words[0]).toBe('skillet');
-  });
-});
-
-describe('pickTopComment length cap', () => {
-  const comment = (body: string): SourceComment => ({
-    id: 't1_a',
-    body,
-    author: 'example_user',
-    score: 10,
-    stickied: false,
-    removed: false,
-    distinguished: false,
-  });
-  it('cuts a comment of long words at a word break under MAX_COMMENT_CHARS', () => {
-    const long = Array.from(
-      { length: 12 },
-      (_, i) => `https://example.com/${'x'.repeat(40)}/${String(i)}`
-    ).join(' ');
-    const picked = pickTopComment([comment(long)], breadit);
-    expect(picked).not.toBeNull();
-    const body = picked?.body ?? '';
-    expect(body.length).toBeLessThanOrEqual(MAX_COMMENT_CHARS + 1);
-    expect(body.endsWith('…')).toBe(true);
-    expect(long.startsWith(body.slice(0, -1))).toBe(true);
-    expect(body.slice(0, -1).endsWith(' ')).toBe(false);
   });
 });
 

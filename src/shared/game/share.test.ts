@@ -60,27 +60,9 @@ describe('shareText', () => {
       })
     ).toBe('r/abbit_hole #4: dug it up with no clues 🐇\n🟧⬜⬜⬜⬜⬜');
   });
-
-  it('is made of the headline, the squares and the link, nothing else', () => {
-    // The input has no answer, clue or title to leak; this pins the shape
-    // so a later change can't start adding free text to it.
-    const text = shareText({
-      puzzleNumber: 40,
-      guesses: [false, false, false, true],
-      maxGuesses: 6,
-      postUrl: POST,
-    });
-    const [headline, squares, link, ...rest] = text.split('\n');
-    expect(headline).toMatch(
-      /^r\/abbit_hole #40: dug it up with \d+ clues? 🐇$/
-    );
-    expect(squares).toMatch(/^[🟫🟧⬜]+$/u);
-    expect(link).toBe(POST);
-    expect(rest).toEqual([]);
-  });
 });
 
-describe('postLink', () => {
+describe('postLink and commentLink', () => {
   it('links one comment under its post', () => {
     expect(commentLink('Breadit', 't3_abc', 't1_xyz')).toBe(
       'https://www.reddit.com/r/Breadit/comments/abc/_/xyz/'

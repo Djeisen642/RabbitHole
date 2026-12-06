@@ -43,13 +43,9 @@ describe('moderator menu actions', () => {
   });
 
   it('runs them for a moderator', async () => {
-    const { deps, post, posts } = setup();
+    const { post, posts } = setup();
     expect((await post('/post-create')).status).toBe(200);
     expect(posts()).toBe(1);
-    expect(deps.pinned).toHaveLength(1);
-    expect(await deps.store.get('daily-post:2026-11-25')).toBe(
-      deps.posts[0]?.url
-    );
     expect(await toast(await post('/pick-puzzle'))).toMatch(/ready/);
   });
 

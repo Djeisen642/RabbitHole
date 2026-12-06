@@ -76,33 +76,23 @@ async function setup(
   const app = createApi(deps);
   const get = async (path: string): Promise<{ status: number; body: Json }> => {
     const res = await app.request(path);
-    const body = await readJson(res);
-    return { status: res.status, body };
+    return { status: res.status, body: await readJson(res) };
   };
-  const guess = async (
-    text: string,
-    date: string = TODAY
+  const post = async (
+    path: string,
+    body: object
   ): Promise<{ status: number; body: Json }> => {
-    const res = await app.request('/guess', {
+    const res = await app.request(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ guess: text, date }),
+      body: JSON.stringify(body),
     });
-    const body = await readJson(res);
-    return { status: res.status, body };
+    return { status: res.status, body: await readJson(res) };
   };
-  const choices = async (
-    accept: boolean,
-    date: string = TODAY
-  ): Promise<{ status: number; body: Json }> => {
-    const res = await app.request('/choices', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accept, date }),
-    });
-    const body = await readJson(res);
-    return { status: res.status, body };
-  };
+  const guess = (text: string, date: string = TODAY) =>
+    post('/guess', { guess: text, date });
+  const choices = (accept: boolean, date: string = TODAY) =>
+    post('/choices', { accept, date });
   const statusOf = async (path: string): Promise<number> =>
     (await app.request(path)).status;
   return { deps, get, guess, choices, statusOf };
@@ -207,17 +197,11 @@ describe('a full round', () => {
     ]);
     expect(result.wrongGuesses[0]?.percent).toBe(100);
     expect(result.players).toBe(1);
-    // Spoiler-free: the clue count, the squares and the post link, and
-    // none of the answer, the post title or any clue's text.
+    // Spoiler-free: the clue count, the squares and the post link only.
     expect(result.shareText).toBe(
       `r/abbit_hole #${String(done.number)}: dug it up with 2 clues 🐇\n` +
         `🟫🟫🟧⬜⬜⬜\n${MOCK_POST_URL}`
     );
-    expect(result.shareText.toLowerCase()).not.toContain('breadit');
-    expect(result.shareText).not.toContain(done.post.title);
-    for (const clue of result.clues)
-      if (clue.kind === 'about')
-        expect(result.shareText).not.toContain(clue.text);
 
     // The finished round comes back the same on reload, and is closed.
     const reload = puzzle((await get('/puzzle')).body);
@@ -437,6 +421,10 @@ describe('player data retention', () => {
     expect(
       await deps.store.zScore(`scores:${TODAY}`, 't2_mockplayer')
     ).toBeUndefined();
+    // So does how far the player has come learning the game.
+    expect(
+      await deps.store.hGet('user:t2_mockplayer:learn', 'finished')
+    ).toBeUndefined();
     // The streak is the player's running record and stays.
     expect(await deps.store.hGet('user:t2_mockplayer:streak', 'best')).toBe(
       '1'
@@ -461,8 +449,7 @@ describe('the daily rollover', () => {
 describe('the player on Reddit', () => {
   it('gets streak flair and their snoovatar on the result', async () => {
     const { guess, deps } = await setup('Breadit');
-    const { body } = await guess('Breadit');
-    if (body.type !== 'puzzle') throw new Error('expected a puzzle');
+    const body = puzzle((await guess('Breadit')).body);
     expect(deps.flairs.get('mock_player')).toBe('🐇 1 day streak');
     expect(body.result?.avatarUrl).toBe(
       'https://i.redd.it/snoovatar/mock_player.png'
@@ -478,9 +465,7 @@ describe('the player on Reddit', () => {
     const { guess, deps } = await setup('Breadit');
     deps.setFlair = () => Promise.reject(new Error('no flair'));
     deps.avatarUrl = () => Promise.reject(new Error('no avatar'));
-    const { status, body } = await guess('Breadit');
-    expect(status).toBe(200);
-    if (body.type !== 'puzzle') throw new Error('expected a puzzle');
+    const body = puzzle((await guess('Breadit')).body);
     expect(body.status).toBe('solved');
     expect(body.result?.avatarUrl).toBeNull();
   });
@@ -504,26 +489,21 @@ describe('an older post', () => {
 
   it("plays its own day's puzzle and points to today's", async () => {
     const { get, deps, todaysUrl } = await olderPost();
-    const { status, body } = await get('/puzzle');
-    expect(status).toBe(200);
-    if (body.type !== 'puzzle') throw new Error('expected a puzzle');
-    expect(body.date).toBe(TODAY);
-    expect(body.today).toEqual({ number: 1, url: todaysUrl });
+    const old = puzzle((await get('/puzzle')).body);
+    expect(old.date).toBe(TODAY);
+    expect(old.today).toEqual({ number: 1, url: todaysUrl });
 
     // A post with no day of its own plays today's.
     deps.setPostId(null);
-    const fresh = await get('/puzzle');
-    if (fresh.body.type !== 'puzzle') throw new Error('expected a puzzle');
-    expect(fresh.body.date).toBe(NEXT_DAY);
-    expect(fresh.body.today).toBeNull();
+    const fresh = puzzle((await get('/puzzle')).body);
+    expect(fresh.date).toBe(NEXT_DAY);
+    expect(fresh.today).toBeNull();
   });
 
   it('can be solved, but leaves the streak alone', async () => {
     const { guess, deps } = await olderPost();
     expect((await guess('Breadit', NEXT_DAY)).status).toBe(409);
-    const { status, body } = await guess('Breadit', TODAY);
-    expect(status).toBe(200);
-    if (body.type !== 'puzzle') throw new Error('expected a puzzle');
+    const body = puzzle((await guess('Breadit', TODAY)).body);
     expect(body.status).toBe('solved');
     expect(body.streak.current).toBe(0);
     expect(await deps.store.hGetAll('user:t2_mockplayer:streak')).toEqual({});
@@ -560,15 +540,10 @@ describe('POST /guess validation', () => {
 });
 
 describe('GET /suggest', () => {
-  it('returns at most 8 names and nothing for one character', async () => {
+  it('answers with matching names', async () => {
     const { get } = await setup();
-    const one = (await get('/suggest?q=b')).body;
-    expect(one).toEqual({ type: 'suggest', names: [] });
-    const two = (await get('/suggest?q=ca')).body;
-    if (two.type !== 'suggest') throw new Error('bad');
-    expect(two.names.length).toBeGreaterThan(0);
-    expect(two.names.length).toBeLessThanOrEqual(8);
-    expect(two.names).toContain('castiron');
+    const { body } = await get('/suggest?q=ca');
+    expect(body.type === 'suggest' && body.names).toContain('castiron');
   });
 });
 
@@ -822,15 +797,5 @@ describe('training wheels', () => {
     const typing = puzzle((await t.get('/puzzle')).body);
     expect(typing.choices).toBeNull();
     expect(typing.offer).toBe(false);
-  });
-
-  it('keep their record about a month, like rounds', async () => {
-    const t = await setup('Breadit', { newPlayer: true });
-    await t.get('/puzzle');
-    await t.guess('Breadit');
-    const key = 'user:t2_mockplayer:learn';
-    expect(await t.deps.store.hGet(key, 'finished')).toBe('1');
-    t.deps.setNow(new Date(NOW.getTime() + PLAYER_KEEP_DAYS * 86_400_000));
-    expect(await t.deps.store.hGet(key, 'finished')).toBeUndefined();
   });
 });

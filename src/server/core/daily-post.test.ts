@@ -24,6 +24,10 @@ describe('daily post', () => {
     expect(deps.notices).toHaveLength(1);
     expect(deps.notices[0]?.subject).toBe('r/abbit_hole #1 is r/AskOldPeople');
     expect(deps.notices[0]?.markdown).toContain(deps.posts[0]?.url);
+    // Tied to its date, so the post keeps playing that day.
+    expect(await deps.store.get(postDayKey(deps.posts[0]?.id ?? ''))).toBe(
+      DATE
+    );
 
     const again = await postDaily(deps, DATE, 'AskOldPeople');
     expect(again).toEqual({ kind: 'already', url: deps.posts[0]?.url });
@@ -74,12 +78,5 @@ describe('daily post', () => {
     });
     expect(deps.posts).toHaveLength(0);
     expect(await deps.store.get(postDayKey('t3_abc'))).toBe(DATE);
-  });
-
-  it('ties the post to its date, so it keeps playing that day', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
-    await postDaily(deps, DATE, 'AskOldPeople');
-    const id = deps.posts[0]?.id ?? '';
-    expect(await deps.store.get(postDayKey(id))).toBe(DATE);
   });
 });

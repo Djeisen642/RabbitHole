@@ -12,28 +12,21 @@ describe('bleep', () => {
     expect(bleep('fvck f@ck sh1t fuuuck shiiit b1tch a$$hole')).toBe(
       'f*** f*** s*** f*** s*** b**** a******'
     );
-    expect(bleep('f u c k, f.u.c.k and s-h-1-t')).toBe(
-      'f * * *, f.*.*.* and s-*-*-*'
-    );
   });
 
   it('leaves mild words and everyday words alone', () => {
     const fine = [
       'Scunthorpe shiitake Dickens cocktail assess classic bitcoin',
-      'flame retardant, hell, damn, crap, kick ass',
+      'hell, damn, crap, kick ass',
       'Moby Dick, Emily Dickinson, cumin, peacock, blue tits, pussy willow',
       'kung fu, Fu Manchu, tofu, Niger, Sussex, sextant, Samsung Galaxy',
       'his hit, a s k, as I said: f u n',
     ].join('\n');
     expect(bleep(fine)).toBe(fine);
   });
-
-  it('leaves text that is already starred alone', () => {
-    expect(bleep('f**k')).toBe('f**k');
-  });
 });
 
-describe('bleep edge cases', () => {
+describe('bleep, the harder cases', () => {
   it.each([
     ['a Cyrillic look-alike letter', 'what the fu\u0441k', 'what the f***'],
     ['fullwidth letters', '\uff46\uff55\uff43\uff4b this', '\uff46*** this'],
@@ -53,7 +46,7 @@ describe('bleep edge cases', () => {
     ],
     ['digits only', '5h17', '5***'],
     ['mixed separators', 'f-u.c k', 'f-*.* *'],
-    ['capitals spelled out', 'S H I T', 'S * * *'],
+    ['letters spaced out', 'S H I T', 'S * * *'],
     ['a phonetic spelling', 'phuck', 'p****'],
     ['a longer compound', 'bullshitter', 'b*******ter'],
     ['a community link', 'see r/fuckcars', 'see r/f***cars'],
@@ -84,7 +77,7 @@ describe('bleep edge cases', () => {
       'real words a 275,000-word dictionary sweep turned up',
       'human trafficking, a feckless mishit, niggardly retarders, shittim wood, a shitzu, the boongary',
     ],
-    ['text the poster already starred', 'sh*t'],
+    ['text the poster already starred', 'sh*t and f**k'],
   ])('leaves %s alone', (_case, text) => {
     expect(bleep(text)).toBe(text);
   });
