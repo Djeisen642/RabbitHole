@@ -5,6 +5,8 @@ import {
   GUESSABLE,
   POOL,
   SUGGEST_LIMIT,
+  SUGGEST_MIN_CHARS,
+  TOPIC_MIN,
   findEntry,
   restatesName,
   suggest,
@@ -12,6 +14,7 @@ import {
 } from './pool';
 import type { PoolEntry } from './pool';
 import { POOL_MEANINGS } from './pool-meanings';
+import { POOL_NEIGHBORS } from './pool-neighbors';
 import { POOL_TOPICS } from './pool-topics';
 import { TOP_SUBS } from './top-subs-data';
 
@@ -51,6 +54,42 @@ describe('POOL', () => {
     const names = new Set(GUESSABLE.map((e) => e.name));
     for (const name of Object.keys(POOL_TOPICS))
       expect(names.has(name), `${name} is not in the pool`).toBe(true);
+  });
+
+  it('has neighbours that are guessable and not the community itself', () => {
+    const names = new Set(GUESSABLE.map((e) => e.name));
+    for (const [name, neighbors] of Object.entries(POOL_NEIGHBORS)) {
+      expect(names.has(name), `${name} is not in the pool`).toBe(true);
+      for (const n of neighbors) {
+        expect(names.has(n), `${name}: ${n} is not in the pool`).toBe(true);
+        expect(n, name).not.toBe(name);
+      }
+    }
+  });
+
+  it('never lets a topic word, or any start of one, single out a community', () => {
+    const typed = new Set<string>();
+    for (const topics of Object.values(POOL_TOPICS))
+      for (const topic of [...topics, ...topics.flatMap((t) => t.split(' '))])
+        for (let i = SUGGEST_MIN_CHARS; i <= topic.length; i++)
+          typed.add(topic.slice(0, i).trim());
+    const short: string[] = [];
+    for (const text of typed) {
+      const found = suggest(text);
+      // Typing part of a name, like "bass" for Bass, may find just that.
+      const isName = found.some((n) =>
+        normalizeSubreddit(n).includes(normalizeSubreddit(text))
+      );
+      if (found.length > 0 && found.length < TOPIC_MIN && !isName)
+        short.push(`"${text}": ${found.join(', ')}`);
+    }
+    expect(short).toEqual([]);
+  });
+
+  it('shows the same list for any topic word of one community', () => {
+    // Otherwise comparing "kimchi" with "sauerkraut" would narrow it down.
+    expect(suggest('sauerkraut')).toEqual(suggest('kimchi'));
+    expect(suggest('ambulance')).toEqual(suggest('paramedic'));
   });
 
   it('has topic words for every name with a meaning line', () => {
@@ -156,13 +195,30 @@ describe('suggest', () => {
 
   it('finds communities by topic word, below name matches', () => {
     expect(suggest('bread', CURATED)[0]).toBe('Breadit');
-    expect(suggest('sourdough', CURATED)).toEqual(['Sourdough', 'Breadit']);
-    expect(suggest('kimchi', CURATED)).toEqual(['fermentation']);
-    expect(suggest('sanderson', CURATED)).toEqual(['Cosmere']);
-    expect(suggest('ham radio', CURATED)).toEqual(['amateurradio']);
-    expect(suggest('mother', CURATED)).toContain('JUSTNOMIL');
-    expect(suggest('mother in law', CURATED)).toEqual(['JUSTNOMIL']);
-    expect(suggest('in-law', CURATED)).toEqual(['JUSTNOMIL']);
+    // A topic match is padded with neighbours and sorted, so it can't
+    // stand alone or first.
+    expect(suggest('sourdough', CURATED)).toEqual([
+      'Sourdough',
+      'Baking',
+      'Breadit',
+    ]);
+    for (const [typed, name] of [
+      ['kimchi', 'fermentation'],
+      ['sanderson', 'Cosmere'],
+      ['ham radio', 'amateurradio'],
+      ['mother', 'JUSTNOMIL'],
+      ['mother in law', 'JUSTNOMIL'],
+      ['in-law', 'JUSTNOMIL'],
+    ] as const) {
+      const found = suggest(typed, CURATED);
+      expect(found, typed).toContain(name);
+      expect(found.length, typed).toBeGreaterThanOrEqual(TOPIC_MIN);
+    }
+    expect(suggest('mother in law', CURATED)).toEqual([
+      'entitledparents',
+      'JUSTNOMIL',
+      'relationship_advice',
+    ]);
     // "chess" is a name, so it outranks subs whose topic is chess-like.
     expect(suggest('chess', CURATED)[0]).toBe('chess');
     const food = suggest('food', CURATED);
