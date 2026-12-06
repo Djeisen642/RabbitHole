@@ -16,7 +16,11 @@ describe('plainText', () => {
     ['a\n\n\n\nb', 'a\n\nb'],
     ['line\n\n---\n\nnext', 'line\n\nnext'],
     ['5\\*3 and \\_x\\_', '5*3 and _x_'],
-    ['&nbsp;\n\nhi​', 'hi'],
+    ['&nbsp;\n\nhi\u200b', 'hi'],
+    ['|Rank|Name|\n|:--|--:|\n|1|Bob|', 'Rank · Name\n1 · Bob'],
+    ['one<br>two', 'one\ntwo'],
+    ['1. first\n2. second', '• first\n• second'],
+    ['***both***', 'both'],
   ])('%j reads as %j', (input, output) => {
     expect(plainText(input)).toBe(output);
   });

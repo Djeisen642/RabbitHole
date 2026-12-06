@@ -34,7 +34,8 @@
     "minisearch": "7.2.0",
     "obscenity": "0.4.6",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "remove-markdown": "0.8.2"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
