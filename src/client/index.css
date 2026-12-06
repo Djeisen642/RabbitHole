@@ -180,6 +180,8 @@ body {
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  /* A playful lean, like the display font's own "?". */
+  transform: rotate(12deg);
 }
 .rh-help circle {
   fill: currentColor;
