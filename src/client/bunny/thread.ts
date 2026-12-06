@@ -202,8 +202,9 @@ export function diveTracks(
 }
 
 // The track for a dive that doesn't take (after a lost round): the line
-// pours over toward the hole as in the dive, but heaps up in a tangle on the
-// mouth instead of going down. Sliding back along the same track winds it
+// takes the dive's own arc and drops straight at the hole, so it looks like
+// the real thing right up to the mouth, then heaps up in a tangle there
+// instead of going down. Sliding back along the same track winds it
 // into the bunny again.
 export function fumbleTrack(
   spot: Spot,
@@ -246,7 +247,7 @@ export function fumbleTrack(
     along(out.at, out.dir, 24),
     [lerp(out.at[0], hx, 0.5), ground - 42],
     [hx, ground - 64],
-    [hx + 12, ground - 26],
+    [hx, ground - 16],
     at(heap, 0),
   ]);
   return { len, track: join(A, ripple(over, 3, 44), heap) };

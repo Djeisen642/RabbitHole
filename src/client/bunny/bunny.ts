@@ -320,15 +320,15 @@ export function createBunny(
     render();
   }
 
-  // After a loss: it goes for the hole the way it would after a win, but the
-  // line heaps up on the mouth in a tangle. A beat, then it winds back out of
+  // After a loss: it goes for the hole exactly as it would after a win, same
+  // arc and speed, but the line heaps up on the mouth in a tangle. A beat, then it winds back out of
   // the heap into the bunny, which shakes its ears as if nothing happened.
   async function fumble(m: number): Promise<void> {
     await to(POSES.crouch, 130, 'out');
     if (!alive(m)) return;
     const { len, track } = fumbleTrack(spot, hole, ground, pose);
     const heaped = track.total - len;
-    await slide(track, len, 0, heaped, 'snapIn', DIVE_MS.pour + 240);
+    await slide(track, len, 0, heaped, 'snapIn', DIVE_MS.pour);
     if (!alive(m)) return;
     await wait(700);
     if (!alive(m)) return;
