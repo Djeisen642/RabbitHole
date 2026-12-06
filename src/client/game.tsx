@@ -226,7 +226,12 @@ export const App = () => {
                 setHowTo(true);
               }}
             >
-              <span aria-hidden="true">?</span>
+              {/* Drawn rather than typed: a "?" glyph sits off center by an
+                  amount that depends on the font and when it loads. */}
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8.9 8.9a3.1 3.1 0 1 1 4.3 2.9c-.8.35-1.2.95-1.2 1.8v.6" />
+                <circle cx="12" cy="17.2" r="1.25" />
+              </svg>
             </button>
           </div>
           {puzzle ? (

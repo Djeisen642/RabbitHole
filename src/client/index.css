@@ -163,15 +163,29 @@ body {
   border: 0;
   background: none;
   color: var(--soil);
-  font: 600 16px/1 var(--display);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 /* The box and the "?" share one grid cell, so the "?" sits inside the box.
    (A bare text node was placed in a second row, under the box.) */
 .rh-help::before,
-.rh-help span {
+.rh-help svg {
   grid-area: 1 / 1;
+}
+.rh-help svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* A playful lean, like the display font's own "?". */
+  transform: rotate(12deg);
+}
+.rh-help circle {
+  fill: currentColor;
+  stroke: none;
 }
 .rh-help::before {
   content: '';
