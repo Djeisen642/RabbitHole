@@ -847,6 +847,14 @@ body {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
 }
+/* One line whatever the label ("Copy result", "Copied"), so the dock keeps
+   its height when the label changes. Less side padding and text that eases
+   down on narrow phones keep both labels inside a half-width button. */
+.rh-result-actions .rh-button {
+  white-space: nowrap;
+  padding-inline: 10px;
+  font-size: clamp(15px, 4.4vw, 18px);
+}
 .rh-result-actions .rh-share {
   grid-column: 1 / -1;
 }

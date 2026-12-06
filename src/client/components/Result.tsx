@@ -318,7 +318,7 @@ export function ResultActions({ result }: { result: RoundResult }) {
         {copy === 'copied'
           ? 'Copied'
           : copy === 'failed'
-            ? 'Couldn’t copy'
+            ? 'Copy failed'
             : 'Copy result'}
       </button>
     </div>
