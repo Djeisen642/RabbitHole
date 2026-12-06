@@ -2,7 +2,10 @@
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
   "name": "abbit-hole",
   "permissions": {
-    "reddit": true,
+    "reddit": {
+      "enable": true,
+      "asUser": ["SUBSCRIBE_TO_SUBREDDIT"]
+    },
     "redis": true
   },
   "post": {

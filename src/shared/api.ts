@@ -69,7 +69,16 @@ export type RoundResult = {
     topPostUrl: string | null;
     topPostAuthor: string | null;
   } | null;
+  join: JoinOffer | null;
 };
+
+/**
+ * The offer to join the app's community on the result card. Null when
+ * logged out.
+ */
+export type JoinOffer = { community: string; joined: boolean };
+
+export type JoinResponse = { type: 'join'; joined: true };
 
 export type PuzzleResponse = {
   type: 'puzzle';

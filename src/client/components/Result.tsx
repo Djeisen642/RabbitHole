@@ -1,6 +1,7 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { RoundResult } from '../../shared/api';
+import type { JoinOffer, RoundResult } from '../../shared/api';
+import { ApiError, sendJoin } from '../lib/api';
 import { copyText } from '../lib/clipboard';
 import { fitFontSize, nameParts } from '../lib/format';
 import { onReddit, toast, visit } from '../lib/platform';
@@ -59,6 +60,7 @@ export function Result({
           {result.players} {result.players === 1 ? 'player' : 'players'} today
         </p>
       </div>
+      {result.join ? <JoinRow offer={result.join} /> : null}
       {result.postUrl ? <CommentsLink url={result.postUrl} /> : null}
     </section>
   );
@@ -175,6 +177,51 @@ function Credit({ credit }: { credit: NonNullable<RoundResult['credit']> }) {
           </span>
         </Fragment>
       ))}
+    </p>
+  );
+}
+
+/**
+ * "Join r/abbit_hole" so tomorrow's puzzle shows up in the player's feed.
+ * Players who joined through the game see a thank-you instead.
+ */
+function JoinRow({ offer }: { offer: JoinOffer }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'joined'>(
+    offer.joined ? 'joined' : 'idle'
+  );
+  if (state === 'joined')
+    return (
+      <p className="rh-join rh-muted" role="status">
+        You’re in r/{offer.community}. A new puzzle drops at midnight Eastern.
+      </p>
+    );
+  return (
+    <p className="rh-join rh-muted">
+      A new puzzle drops every midnight Eastern.{' '}
+      <button
+        type="button"
+        className="rh-link"
+        disabled={state === 'busy'}
+        onClick={() => {
+          setState('busy');
+          sendJoin().then(
+            () => {
+              setState('joined');
+            },
+            (error: unknown) => {
+              setState('idle');
+              toast(
+                error instanceof ApiError
+                  ? error.message
+                  : 'Couldn’t join just now.'
+              );
+            }
+          );
+        }}
+      >
+        Join r/{offer.community}
+      </button>{' '}
+      to see it in your feed.
     </p>
   );
 }

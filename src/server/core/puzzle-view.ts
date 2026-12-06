@@ -5,6 +5,7 @@
 import type {
   ClueView,
   GuessView,
+  JoinOffer,
   PostCard,
   PuzzleResponse,
   RoundResult,
@@ -61,6 +62,8 @@ export function puzzleView(args: {
   postUrl: string | null;
   /** The player's snoovatar, for a finished round. */
   avatarUrl: string | null;
+  /** The join-the-community offer, for a finished round. */
+  join: JoinOffer | null;
 }): PuzzleResponse {
   const {
     puzzle,
@@ -73,6 +76,7 @@ export function puzzleView(args: {
     chart,
     postUrl,
     avatarUrl,
+    join,
   } = args;
   const { round } = player;
   // A finished round keeps the answer it was played against. If the day
@@ -108,6 +112,7 @@ export function puzzleView(args: {
           }),
           avatarUrl,
           postUrl,
+          join,
           credit: ownPuzzle
             ? credit(
                 round.answer,

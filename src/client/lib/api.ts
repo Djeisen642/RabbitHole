@@ -2,6 +2,7 @@ import type {
   ChoicesRequest,
   ErrorResponse,
   GuessRequest,
+  JoinResponse,
   PuzzleResponse,
   SuggestResponse,
 } from '../../shared/api';
@@ -64,6 +65,11 @@ export async function sendChoices(
       body: JSON.stringify(request),
     })
   );
+}
+
+/** Join the app's community (RoundResult.join). */
+export async function sendJoin(): Promise<JoinResponse> {
+  return read<JoinResponse>(await fetch('/api/join', { method: 'POST' }));
 }
 
 export async function fetchSuggestions(

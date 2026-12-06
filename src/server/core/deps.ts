@@ -37,6 +37,10 @@ export type Deps = {
   newSalt(): string;
   /** Make a post in the app's community; returns its id and link. */
   createPost(title: string): Promise<{ id: string; url: string }>;
+  /** The community the app runs in, without "r/". */
+  communityName(): string;
+  /** Subscribe the signed-in user to the app's community. */
+  joinCommunity(): Promise<void>;
   /** Set a user's flair text in the app's community. */
   setFlair(username: string, text: string): Promise<void>;
   /** A user's snoovatar image, or null when they have none. */

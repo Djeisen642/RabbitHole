@@ -59,6 +59,13 @@ export function createDevvitDeps(mode: SourceMode): Deps {
       const post = await reddit.submitCustomPost({ title });
       return { id: post.id, url: postLink(context.subredditName, post.id) };
     },
+    communityName() {
+      return context.subredditName;
+    },
+    async joinCommunity() {
+      // Runs as the player (permissions.reddit.asUser in devvit.json).
+      await reddit.subscribeToCurrentSubreddit();
+    },
     async setFlair(username, text) {
       await reddit.setUserFlair({
         subredditName: context.subredditName,

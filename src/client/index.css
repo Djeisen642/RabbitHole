@@ -840,6 +840,15 @@ body {
 .rh-nobreak .rh-link {
   white-space: normal;
 }
+.rh-join {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.rh-join .rh-link:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 .rh-credit .rh-link {
   font-weight: 600;
   text-align: left;
