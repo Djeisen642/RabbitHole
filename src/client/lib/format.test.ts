@@ -20,36 +20,21 @@ describe('streakLabel', () => {
 });
 
 describe('fitFontSize', () => {
-  it('keeps the largest size when the text fits', () => {
-    expect(fitFontSize(200, 260, 26, 16)).toBe(26);
-  });
-
-  it('shrinks in proportion to fit the width', () => {
+  it('keeps the largest size that fits, down to the smallest', () => {
+    expect(fitFontSize(200, 260, 26, 16)).toBe(26); // fits as is
+    expect(fitFontSize(0, 0, 26, 16)).toBe(26); // nothing measured yet
     // 21 characters measuring 320px at 26px, with 260px to fit into.
     expect(fitFontSize(320, 260, 26, 16)).toBe(21);
-  });
-
-  it('stops at the smallest size and lets the caller wrap', () => {
-    expect(fitFontSize(600, 200, 26, 16)).toBe(16);
-  });
-
-  it('keeps the largest size before anything is measured', () => {
-    expect(fitFontSize(0, 0, 26, 16)).toBe(26);
+    expect(fitFontSize(600, 200, 26, 16)).toBe(16); // the caller wraps
   });
 });
 
 describe('nameParts', () => {
-  it('leaves a name without underscores whole', () => {
+  it('splits only after an inner underscore', () => {
     expect(nameParts('hypotheticalsituation')).toEqual([
       'hypotheticalsituation',
     ]);
-  });
-
-  it('splits only after underscores', () => {
     expect(nameParts('abbit_hole_dev')).toEqual(['abbit_', 'hole_', 'dev']);
-  });
-
-  it('does not split a trailing underscore off', () => {
     expect(nameParts('name_')).toEqual(['name_']);
   });
 });

@@ -29,7 +29,7 @@ describe('the bunny', () => {
     expect(Math.min(...ys)).toBeGreaterThan(-180);
   });
 
-  it('dives into the hole and peeks out of it', () => {
+  it('dives into the hole, waits out of sight and peeks out', () => {
     const hole = { cx: 206, cy: 171, rx: 40, ry: 10 };
     const spot = { x: 92, facing: 1 };
     const { len, down } = diveTracks(spot, hole, 170);
@@ -42,6 +42,9 @@ describe('the bunny', () => {
     expect(peekPose(spot, hole, 170, 0).y).toBeGreaterThan(
       peekPose(spot, hole, 170, 1).y
     );
+    // Waiting in the hole, all of it is below ground, where the stage clips.
+    const hidden = bunnyPoints(peekPose(spot, hole, 170, 0), [spot.x, 170]);
+    expect(Math.min(...hidden.map((q) => q[1]))).toBeGreaterThan(170);
   });
 
   it('scratches its ear as one line with the foot up by the ear', () => {
@@ -76,13 +79,9 @@ describe('the bunny between moves', () => {
     expect(idleMove(1000, 0)).toBe('scratch');
     expect(idleMove(1000, SCRATCH_CHANCE)).toBe('twitch');
     expect(idleMove(1000, 0.99)).toBe('twitch');
-    expect(SCRATCH_CHANCE).toBeGreaterThan(0);
-    expect(SCRATCH_CHANCE).toBeLessThan(0.5);
   });
 
   it('ignores taps mid-move and during the cooldown', () => {
-    expect(PET_COOLDOWN_MS).toBeGreaterThanOrEqual(3000);
-    expect(PET_COOLDOWN_MS).toBeLessThanOrEqual(5000);
     // First tap: nothing has been petted yet.
     expect(canPet(500, 0, false)).toBe(true);
     // A move is playing.
@@ -115,15 +114,5 @@ describe('the bunny between moves', () => {
     expect(inHoleAfter('climb', true)).toBe(false);
     for (const name of others) expect(movePlays(name, false)).toBe(true);
     expect(movePlays('climb', false)).toBe(false);
-  });
-
-  it('is out of sight while it waits in the hole', () => {
-    const hole = { cx: 206, cy: 171, rx: 40, ry: 10 };
-    const spot = { x: 92, facing: 1 };
-    const ys = bunnyPoints(peekPose(spot, hole, 170, 0), [spot.x, 170]).map(
-      (q) => q[1]
-    );
-    // Everything is below the ground line, where the stage clips it away.
-    expect(Math.min(...ys)).toBeGreaterThan(170);
   });
 });

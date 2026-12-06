@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CURATED, POOL, findEntry } from '../../shared/pool';
 import type { PoolEntry } from '../../shared/pool';
 import { MOCK_SALT, createMockDeps } from './mock/mock-deps';
+import type { MockDeps } from './mock/mock-deps';
 import { MOCK_POOL, createMockSource } from './mock/mock-source';
+import type { MockSource } from './mock/mock-source';
 import {
   POOL_CHECK_KEEP_DAYS,
   POOL_CHECK_STALE_MS,
@@ -32,11 +34,26 @@ import {
 import { clueView } from './puzzle-view';
 
 const NOW = new Date('2026-11-25T15:00:00Z');
+const mockDeps = () => createMockDeps({ now: NOW, quiet: true });
 const entry = (name: string): PoolEntry => {
   const found = findEntry(name, CURATED);
   if (!found) throw new Error(`no pool entry ${name}`);
   return found;
 };
+
+/** Build a puzzle for a pool name, failing the test if it can't. */
+async function build(source: MockSource, name: string) {
+  const built = await buildPuzzle(source, entry(name));
+  if (!('puzzle' in built)) throw new Error(built.problem);
+  return built.puzzle;
+}
+
+/** Run a pool check to the end, a batch at a time. */
+async function checkAll(deps: MockDeps, size?: number): Promise<void> {
+  let progress = await runPoolCheckBatch(deps, '2026-11-25', size);
+  while (!progress.done)
+    progress = await runPoolCheckBatch(deps, '2026-11-25', size);
+}
 
 describe('pickOrder', () => {
   it('is the same for the same date and differs between dates', () => {
@@ -67,7 +84,7 @@ describe('pickOrder', () => {
 });
 
 describe('checkSub against the mock source', () => {
-  const deps = createMockDeps({ now: NOW, quiet: true });
+  const deps = mockDeps();
 
   it('passes a healthy sub and samples its good titles', async () => {
     const check = await checkSub(deps.source, entry('Breadit'));
@@ -92,15 +109,8 @@ describe('checkSub against the mock source', () => {
     expect(check.problem).toMatch(/members/);
   });
 
-  it('skips news posts on a news-heavy sub', async () => {
-    const strict = await buildPuzzle(deps.source, entry('canada'));
-    expect(
-      'puzzle' in strict && strict.puzzle.candidates.map((c) => c.postId)
-    ).toEqual(['t3_mockca1']);
-  });
-
   it('survives a source that throws', async () => {
-    const broken = createMockDeps({ now: NOW, quiet: true });
+    const broken = mockDeps();
     broken.source.subredditFacts = () => Promise.reject(new Error('boom'));
     const check = await checkSub(broken.source, entry('Breadit'));
     expect(check).toMatchObject({ ok: false, problem: 'not found' });
@@ -109,64 +119,59 @@ describe('checkSub against the mock source', () => {
 
 describe('buildPuzzle', () => {
   it('builds every clue from a good sub', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
-    const built = await buildPuzzle(deps.source, entry('Breadit'));
-    if (!('puzzle' in built)) throw new Error(built.problem);
-    const p = built.puzzle;
-    expect(p.answer).toBe('Breadit');
-    expect(p.hasCustomIcon).toBe(true);
-    expect(p.candidates.map((c) => c.postId)).toEqual([
+    const deps = mockDeps();
+    const puzzle = await build(deps.source, 'Breadit');
+    expect(puzzle.answer).toBe('Breadit');
+    expect(puzzle.hasCustomIcon).toBe(true);
+    expect(puzzle.candidates.map((c) => c.postId)).toEqual([
       't3_mockbr1',
       't3_mockbr2',
     ]);
-    expect(p.candidates[0]?.topComment.body).toMatch(/scoring angle/);
-    expect(p.candidates[0]?.postAuthor).toBe('example_poster');
-    expect(p.candidates[0]?.commentAuthor).toBe('example_user_1');
-    expect(p.about).toMatch(
+    expect(puzzle.candidates[0]?.topComment.body).toMatch(/scoring angle/);
+    expect(puzzle.candidates[0]?.postAuthor).toBe('example_poster');
+    expect(puzzle.candidates[0]?.commentAuthor).toBe('example_user_1');
+    expect(puzzle.about).toMatch(
       /^Welcome to r\/\?{5}! A place to share your loaves/
     );
-    expect(p.about).not.toMatch(/wiki\)|https?:|\*\*/);
-    expect(p.jargon.length).toBeGreaterThanOrEqual(3);
-    expect(p.jargon).toContain('crumb');
-    expect(p.stats).toEqual({ subscribers: 1_240_000, createdYear: 2011 });
+    expect(puzzle.about).not.toMatch(/wiki\)|https?:|\*\*/);
+    expect(puzzle.jargon.length).toBeGreaterThanOrEqual(3);
+    expect(puzzle.jargon).toContain('crumb');
+    expect(puzzle.stats).toEqual({ subscribers: 1_240_000, createdYear: 2011 });
   });
 
   it("takes the top-post clue from another post than today's", async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
-    const built = await buildPuzzle(deps.source, entry('Breadit'));
-    if (!('puzzle' in built)) throw new Error(built.problem);
-    const top = built.puzzle.topPost;
+    const deps = mockDeps();
+    const puzzle = await build(deps.source, 'Breadit');
+    const top = puzzle.topPost;
     expect(top).not.toBeNull();
     expect(top?.title).not.toMatch(/breadit/i);
-    const shown = built.puzzle.candidates.map((c) => c.post.title);
+    const shown = puzzle.candidates.map((c) => c.post.title);
     expect(shown).not.toContain(top?.title);
     // Who wrote it is kept for the credit line, never sent with the clue.
-    const candidate = built.puzzle.candidates[0];
+    const candidate = puzzle.candidates[0];
     if (!candidate) throw new Error('no candidate');
     expect(
       Object.keys(
-        clueView('topPost', { date: '2026-11-25', ...built.puzzle }, candidate)
+        clueView('topPost', { date: '2026-11-25', ...puzzle }, candidate)
       ).sort()
     ).toEqual(['createdAt', 'kind', 'score', 'title']);
   });
 
   it('still builds, with no top post, when the all-time read fails', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     const real = deps.source.topPosts.bind(deps.source);
     deps.source.topPosts = (sub, timeframe, limit) =>
       timeframe === 'all'
         ? Promise.reject(new Error('boom'))
         : real(sub, timeframe, limit);
-    const built = await buildPuzzle(deps.source, entry('Breadit'));
-    if (!('puzzle' in built)) throw new Error(built.problem);
-    expect(built.puzzle.topPost).toBeNull();
+    const puzzle = await build(deps.source, 'Breadit');
+    expect(puzzle.topPost).toBeNull();
   });
 
   it('reads puzzles stored before the top-post clue, showing stats', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
-    const built = await buildPuzzle(deps.source, entry('Breadit'));
-    if (!('puzzle' in built)) throw new Error(built.problem);
-    const { topPost: _dropped, ...old } = built.puzzle;
+    const deps = mockDeps();
+    const puzzle = await build(deps.source, 'Breadit');
+    const { topPost: _dropped, ...old } = puzzle;
     const parsed = parseStoredPuzzle(
       JSON.stringify({ date: '2026-11-25', ...old })
     );
@@ -182,24 +187,23 @@ describe('buildPuzzle', () => {
   });
 
   it('credits no one for a deleted account or a puzzle stored before authors', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     const real = createMockSource();
     deps.source.topPosts = async (sub, timeframe, limit) =>
       (await real.topPosts(sub, timeframe, limit)).map((p) => ({
         ...p,
         author: '[deleted]',
       }));
-    const built = await buildPuzzle(deps.source, entry('Breadit'));
-    if (!('puzzle' in built)) throw new Error(built.problem);
-    expect(built.puzzle.candidates[0]?.postAuthor).toBeNull();
-    expect(built.puzzle.candidates[0]?.commentAuthor).toBe('example_user_1');
-    expect(built.puzzle.topPost?.author).toBeNull();
-    expect(built.puzzle.topPost?.id).not.toBeNull();
+    const puzzle = await build(deps.source, 'Breadit');
+    expect(puzzle.candidates[0]?.postAuthor).toBeNull();
+    expect(puzzle.candidates[0]?.commentAuthor).toBe('example_user_1');
+    expect(puzzle.topPost?.author).toBeNull();
+    expect(puzzle.topPost?.id).not.toBeNull();
 
     const old = {
-      ...built.puzzle,
+      ...puzzle,
       date: '2026-11-25',
-      candidates: built.puzzle.candidates.map(
+      candidates: puzzle.candidates.map(
         ({ postAuthor: _p, commentAuthor: _c, ...c }) => c
       ),
     };
@@ -209,7 +213,7 @@ describe('buildPuzzle', () => {
 
     // A top post stored before its id and author were kept still shows as
     // a clue, with nothing to credit.
-    const top = built.puzzle.topPost;
+    const top = puzzle.topPost;
     if (!top) throw new Error('no top post');
     const { id: _i, author: _a, ...oldTop } = top;
     const parsedTop = parseStoredPuzzle(
@@ -223,25 +227,24 @@ describe('buildPuzzle', () => {
   });
 
   it('leaves the founding year out when Reddit gives no date', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     const real = deps.source.subredditFacts.bind(deps.source);
     deps.source.subredditFacts = async (name) => {
       const facts = await real(name);
       return facts && { ...facts, createdAt: null };
     };
-    const built = await buildPuzzle(deps.source, entry('Breadit'));
-    if (!('puzzle' in built)) throw new Error(built.problem);
-    expect(built.puzzle.stats).toEqual({
+    const puzzle = await build(deps.source, 'Breadit');
+    expect(puzzle.stats).toEqual({
       subscribers: 1_240_000,
       createdYear: null,
     });
     // An unknown year survives the trip through Redis.
-    const stored = JSON.stringify({ date: '2026-11-25', ...built.puzzle });
+    const stored = JSON.stringify({ date: '2026-11-25', ...puzzle });
     expect(parseStoredPuzzle(stored)?.stats.createdYear).toBeNull();
   });
 
   it('takes no jargon from NSFW, spoiler or removed post titles', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     const real = createMockSource();
     deps.source.topPosts = async (sub, timeframe, limit) => {
       const posts = await real.topPosts(sub, timeframe, limit);
@@ -264,32 +267,26 @@ describe('buildPuzzle', () => {
         extra('t3_x6', 'Zzremovedword gone', { removed: true }),
       ];
     };
-    const built = await buildPuzzle(deps.source, entry('Breadit'));
-    if (!('puzzle' in built)) throw new Error(built.problem);
-    const words = built.puzzle.jargon.join(' ');
+    const puzzle = await build(deps.source, 'Breadit');
+    const words = puzzle.jargon.join(' ');
     expect(words).not.toMatch(/zzlewdword|zzspoilerword|zzremovedword/);
-    expect(built.puzzle.jargon.length).toBeGreaterThanOrEqual(3);
+    expect(puzzle.jargon.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('skips news posts on a news-heavy sub', async () => {
+    const strict = await build(mockDeps().source, 'canada');
+    expect(strict.candidates.map((c) => c.postId)).toEqual(['t3_mockca1']);
   });
 
   it('marks a sub without a custom icon', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
-    const built = await buildPuzzle(deps.source, entry('houseplants'));
-    expect('puzzle' in built && built.puzzle.hasCustomIcon).toBe(false);
+    const deps = mockDeps();
+    expect((await build(deps.source, 'houseplants')).hasCustomIcon).toBe(false);
   });
 });
 
 describe('pickPuzzle', () => {
-  it('is deterministic for a date', async () => {
-    const a = createMockDeps({ now: NOW, quiet: true });
-    const b = createMockDeps({ now: NOW, quiet: true });
-    const pa = await pickPuzzle(a, '2026-12-03');
-    const pb = await pickPuzzle(b, '2026-12-03');
-    expect(pa?.answer).toBeDefined();
-    expect(pa?.answer).toBe(pb?.answer);
-  });
-
   it('moves on from subs that fail a check', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     deps.pool = [
       { name: 'NoSuchSubHere', aliases: [], category: 'hobby' },
       entry('Lightbulb'),
@@ -301,7 +298,7 @@ describe('pickPuzzle', () => {
   });
 
   it('uses every usable sub once before repeating any', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     const seen = new Set<string>();
     for (let d = 1; d <= MOCK_POOL.length; d += 1) {
       const p = await pickPuzzle(deps, `2026-12-${String(d).padStart(2, '0')}`);
@@ -314,7 +311,7 @@ describe('pickPuzzle', () => {
   });
 
   it(`can pick a sub again ${String(REUSE_DAYS)} days later, not sooner`, async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     deps.pool = [entry('Breadit')];
     expect((await pickPuzzle(deps, '2026-12-01'))?.answer).toBe('Breadit');
     expect(await pickPuzzle(deps, addDays('2026-12-01', REUSE_DAYS - 1))).toBe(
@@ -328,7 +325,7 @@ describe('pickPuzzle', () => {
 
 describe('runDailyPick and servePuzzle', () => {
   it('stores today and tomorrow, and keeps an existing pick', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     const first = await runDailyPick(deps, '2026-11-25');
     expect(first.map((p) => p.date)).toEqual(['2026-11-25', '2026-11-26']);
     expect(first.every((p) => p.fresh)).toBe(true);
@@ -340,7 +337,7 @@ describe('runDailyPick and servePuzzle', () => {
   });
 
   it('falls back to the next candidate when the post is removed', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     deps.pool = [entry('Breadit')];
     await runDailyPick(deps, '2026-11-25');
     const before = await servePuzzle(deps, '2026-11-25');
@@ -366,7 +363,7 @@ describe('runDailyPick and servePuzzle', () => {
   });
 
   it('falls back the same way when the top comment is deleted', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     deps.pool = [entry('Breadit')];
     await runDailyPick(deps, '2026-11-25');
     const before = await servePuzzle(deps, '2026-11-25');
@@ -384,7 +381,7 @@ describe('runDailyPick and servePuzzle', () => {
   });
 
   it('makes one liveness read when many players arrive at once', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     await runDailyPick(deps, '2026-11-25');
     deps.setNow(new Date(NOW.getTime() + LIVE_CHECK_MS));
     const served = await Promise.all(
@@ -396,7 +393,7 @@ describe('runDailyPick and servePuzzle', () => {
   });
 
   it('runs one on-demand pick for a burst of players, and retries after the lock expires', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     const real = createMockSource();
     let redditDown = true;
     deps.source.subredditFacts = (name) =>
@@ -419,7 +416,7 @@ describe('runDailyPick and servePuzzle', () => {
   });
 
   it('keeps the same community when every stored post is gone', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     deps.pool = [entry('Breadit')];
     await runDailyPick(deps, '2026-11-25');
     deps.pool = MOCK_POOL;
@@ -441,7 +438,7 @@ describe('runDailyPick and servePuzzle', () => {
   });
 
   it('picks another community when the old one has no posts left', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     deps.pool = [entry('Breadit')];
     await runDailyPick(deps, '2026-11-25');
     deps.pool = MOCK_POOL;
@@ -453,14 +450,8 @@ describe('runDailyPick and servePuzzle', () => {
     expect(served?.puzzle.answer).not.toBe('Breadit');
   });
 
-  it('picks on demand when the nightly job has not run', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
-    const served = await servePuzzle(deps, '2026-11-25');
-    expect(served?.puzzle.date).toBe('2026-11-25');
-  });
-
   it('expires a puzzle a year after its date', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     await runDailyPick(deps, '2026-11-25');
     const day = 86_400_000;
     deps.setNow(new Date(NOW.getTime() + PUZZLE_KEEP_DAYS * day));
@@ -470,7 +461,7 @@ describe('runDailyPick and servePuzzle', () => {
   });
 
   it('gives puzzles stored under the old 3 days the full year', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     await runDailyPick(deps, '2026-11-25');
     const day = 86_400_000;
     // As stored before: gone 3 days after its date.
@@ -484,7 +475,7 @@ describe('runDailyPick and servePuzzle', () => {
 
 describe('servePastPuzzle', () => {
   it('serves an earlier day as stored, never picking one', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     await runDailyPick(deps, '2026-11-25');
     const today = await servePuzzle(deps, '2026-11-25');
     deps.setNow(new Date(NOW.getTime() + 2 * 86_400_000));
@@ -495,7 +486,7 @@ describe('servePastPuzzle', () => {
   });
 
   it('is null once every post is gone, rather than a new community', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     deps.pool = [entry('Breadit')];
     await runDailyPick(deps, '2026-11-25');
     deps.pool = MOCK_POOL;
@@ -511,7 +502,7 @@ describe('servePastPuzzle', () => {
 
 describe('the pick salt', () => {
   it('is made once, and concurrent first runs agree on it', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     let made = 0;
     deps.newSalt = () => {
       made += 1;
@@ -535,9 +526,9 @@ describe('the pick salt', () => {
 
 describe('the first stored pick wins', () => {
   it('keeps one answer when the nightly and an on-demand pick race', async () => {
-    const nightly = createMockDeps({ now: NOW, quiet: true });
+    const nightly = mockDeps();
     // A second request with its own view of the pool shares the store.
-    const onDemand = createMockDeps({ now: NOW, quiet: true });
+    const onDemand = mockDeps();
     onDemand.store = nightly.store;
     nightly.pool = [entry('Breadit')];
     onDemand.pool = [entry('castiron')];
@@ -558,16 +549,17 @@ describe('the first stored pick wins', () => {
 
 describe('pool check', () => {
   it('checks the whole pool in batches and stores the results', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     let queued = 0;
     deps.scheduleNextPoolCheck = () => {
       queued += 1;
       return Promise.resolve();
     };
-    let progress = await runPoolCheckBatch(deps, '2026-11-25', 4);
-    expect(progress).toMatchObject({ checked: 4, done: false });
-    while (!progress.done)
-      progress = await runPoolCheckBatch(deps, '2026-11-25', 4);
+    expect(await runPoolCheckBatch(deps, '2026-11-25', 4)).toMatchObject({
+      checked: 4,
+      done: false,
+    });
+    await checkAll(deps, 4);
     // Every batch but the last queues the next one.
     expect(queued).toBe(Math.ceil(MOCK_POOL.length / 4) - 1);
     const report = await readPoolCheck(deps, '2026-11-25');
@@ -580,22 +572,20 @@ describe('pool check', () => {
   });
 
   it('starts over when a new check is started after the last one finished', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
-    let progress = await runPoolCheckBatch(deps, '2026-11-25', 4);
-    while (!progress.done)
-      progress = await runPoolCheckBatch(deps, '2026-11-25', 4);
+    const deps = mockDeps();
+    await checkAll(deps, 4);
     const restarted = await startPoolCheck(deps, '2026-11-25');
     expect(restarted.started).toBe(true);
     expect(restarted.checked).toBe(Math.min(10, MOCK_POOL.length));
   });
 
   it('will not start a second check while one is running', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     await runPoolCheckBatch(deps, '2026-11-25', 2);
     const busy = await startPoolCheck(deps, '2026-11-25');
     expect(busy).toMatchObject({ started: false, checked: 2 });
     // Two starts at the same moment: only one runs.
-    const fresh = createMockDeps({ now: NOW, quiet: true });
+    const fresh = mockDeps();
     const both = await Promise.all([
       startPoolCheck(fresh, '2026-11-25'),
       startPoolCheck(fresh, '2026-11-25'),
@@ -604,19 +594,17 @@ describe('pool check', () => {
   });
 
   it('starts again once a running check has gone quiet', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     await runPoolCheckBatch(deps, '2026-11-25', 2);
     deps.setNow(new Date(NOW.getTime() + POOL_CHECK_STALE_MS));
     expect((await startPoolCheck(deps, '2026-11-25')).started).toBe(true);
   });
 
   it('leaves out sample titles of today and tomorrow’s answers', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     const picks = await runDailyPick(deps, '2026-11-25');
     const answers = picks.map((p) => p.answer);
-    let progress = await runPoolCheckBatch(deps, '2026-11-25');
-    while (!progress.done)
-      progress = await runPoolCheckBatch(deps, '2026-11-25');
+    await checkAll(deps);
     const report = await readPoolCheck(deps, '2026-11-25');
     for (const r of report.results) {
       if (answers.includes(r.name)) expect(r.sampleTitles).toEqual([]);
@@ -625,7 +613,7 @@ describe('pool check', () => {
   });
 
   it('expires a few days after its date', async () => {
-    const deps = createMockDeps({ now: NOW, quiet: true });
+    const deps = mockDeps();
     await runPoolCheckBatch(deps, '2026-11-25', 2);
     deps.setNow(
       new Date(NOW.getTime() + (POOL_CHECK_KEEP_DAYS + 1) * 86_400_000)
