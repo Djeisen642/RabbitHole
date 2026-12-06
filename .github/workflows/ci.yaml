@@ -32,5 +32,7 @@ jobs:
         run: npm run format:check
       - name: Unit tests
         run: npm test
+      - name: Search sweeps
+        run: npm run test:sweep
       - name: Build
         run: npm run build

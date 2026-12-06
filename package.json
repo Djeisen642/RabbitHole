@@ -15,6 +15,7 @@
     "pool:top": "tsx src/server/dev/fetch-top-subs.ts",
     "test:types": "tsc --build",
     "test": "vitest run",
+    "test:sweep": "vitest run --config vitest.sweep.config.ts",
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
