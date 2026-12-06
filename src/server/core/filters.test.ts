@@ -13,6 +13,8 @@ import {
   looksLikeMeta,
   looksLikeNews,
   maskGiveaways,
+  maskSpelledOut,
+  unmask,
   decodeEntities,
   pickAbout,
   plainDescription,
@@ -108,6 +110,36 @@ const tomt: PoolEntry = {
   category: 'life',
 };
 const tea: PoolEntry = { name: 'tea', aliases: ['teas'], category: 'food' };
+
+describe('maskSpelledOut and unmask', () => {
+  it('masks a spelled-out name while playing', () => {
+    expect(
+      maskSpelledOut('known as ????? or "Humanity, F*** Yeah!" We', 'HFY')
+    ).toBe('known as ????? or "?????!" We');
+    expect(maskSpelledOut('Humanity Fuck Yeah', 'hfy')).toBe('?????');
+    expect(maskSpelledOut('Brazilian jiu-jitsu', 'bjj')).toBe('?????');
+  });
+
+  it('leaves other answers and other text alone', () => {
+    expect(maskSpelledOut('Humanity, F*** Yeah', 'Cooking')).toBe(
+      'Humanity, F*** Yeah'
+    );
+    expect(maskSpelledOut('humanity is great', 'HFY')).toBe(
+      'humanity is great'
+    );
+  });
+
+  it('puts the answer back where it was masked', () => {
+    expect(unmask('known as ????? on r/?????.', 'HFY')).toBe(
+      'known as HFY on r/HFY.'
+    );
+  });
+
+  it("leaves someone's own question marks alone", () => {
+    expect(unmask('Why?????', 'HFY')).toBe('Why?????');
+    expect(unmask('what ??????', 'HFY')).toBe('what ??????');
+  });
+});
 
 describe('stripNameTags', () => {
   it('drops a tag naming the sub at the start of a title', () => {

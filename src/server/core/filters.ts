@@ -6,6 +6,7 @@ import { normalizeSubreddit } from '../../shared/game/rules';
 import { isCrude } from './crude';
 import type { PoolEntry } from '../../shared/pool';
 import type { SourceComment, SourcePost, SubredditFacts } from './source';
+import { spelledOut } from '../../shared/pool-meanings';
 
 /** A community needs this many members to be a fair puzzle. */
 export const MIN_SUBSCRIBERS = 10_000;
@@ -133,6 +134,21 @@ export function maskGiveaways(text: string, entry: PoolEntry): string {
   return text.replace(giveawayPattern(entry), (_match, prefix?: string) =>
     prefix ? `r/${MASK}` : MASK
   );
+}
+
+/**
+ * Mask a spelled-out form of the answer (see SPELLED_OUT) while a round is
+ * being played. Text without one comes back unchanged.
+ */
+export function maskSpelledOut(text: string, answer: string): string {
+  const pattern = spelledOut(answer);
+  return pattern ? text.replace(pattern, MASK) : text;
+}
+
+/** Put the answer back where maskGiveaways hid it, once a round is over. */
+export function unmask(text: string, answer: string): string {
+  // Only a mask standing on its own: "what?????" is someone's punctuation.
+  return text.replace(/(?<![\p{L}\p{N}?])\?{5}(?!\?)/gu, answer);
 }
 
 /** Words that mark a post as news or politics, for news-heavy subs. */

@@ -383,6 +383,33 @@ describe('a mid-day repick', () => {
   });
 });
 
+describe('the answer name in clues', () => {
+  it('masks a spelled-out name while playing and shows the name after', async () => {
+    const { deps, get, guess } = await setup();
+    const loaded = await loadPuzzle(deps, TODAY);
+    if (!loaded) throw new Error('no puzzle');
+    await savePuzzle(deps, {
+      ...loaded.puzzle,
+      answer: 'HFY',
+      about: 'Also known as ????? or "Humanity, Fuck Yeah!" on r/?????.',
+    });
+    await guess('Cooking');
+    await guess('Coffee');
+    const playing = puzzle((await get('/puzzle')).body);
+    const aboutWhilePlaying = playing.clues.find((c) => c.kind === 'about');
+    expect(aboutWhilePlaying).toEqual({
+      kind: 'about',
+      text: 'Also known as ????? or "?????!" on r/?????.',
+    });
+    const done = puzzle((await guess('HFY')).body);
+    expect(done.result?.clues.find((c) => c.kind === 'about')).toEqual({
+      kind: 'about',
+      text: 'Also known as HFY or "Humanity, F*** Yeah!" on r/HFY.',
+    });
+    expect(done.result?.meaning).toMatch(/^Short for Humanity/);
+  });
+});
+
 describe('an answer that left the pool', () => {
   it('is still accepted as a guess, and the win stands', async () => {
     const { deps, get, guess } = await setup();

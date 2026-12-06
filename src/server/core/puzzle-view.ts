@@ -12,6 +12,7 @@ import type {
   WrongGuessBar,
 } from '../../shared/api';
 import { puzzleNumber } from '../../shared/game/day';
+import { poolMeaning } from '../../shared/pool-meanings';
 import {
   cluesRevealed,
   isCorrectGuess,
@@ -24,6 +25,7 @@ import type { ClueKind, Streak } from '../../shared/game/rules';
 import { needsTypingIntro } from '../../shared/game/learning';
 import { commentLink, postLink, shareText } from '../../shared/game/share';
 import { bleep, isCrude } from './crude';
+import { maskSpelledOut, unmask } from './filters';
 import type { StoredCandidate, StoredPuzzle } from './puzzle-store';
 import { sameSub } from './round';
 import type { PlayerRound } from './round';
@@ -85,6 +87,12 @@ export function puzzleView(args: {
   // none are shown.
   const ownPuzzle = sameSub(round.answer, puzzle.answer);
   const clue = (kind: ClueKind): ClueView => clueView(kind, puzzle, candidate);
+  const done = round.status !== 'playing';
+  // While playing, spelled-out forms of the name are masked too. Once the
+  // round is over the answer is no secret: show its name where the post
+  // and clues had it masked.
+  const reveal = (text: string): string =>
+    done ? unmask(text, round.answer) : maskSpelledOut(text, round.answer);
   const revealed = ownPuzzle ? cluesRevealed(round) : 0;
   const guesses: GuessView[] = round.guesses.map((name) => ({
     name,
@@ -94,12 +102,14 @@ export function puzzleView(args: {
   const shown = visibleStreak(streak, day);
   const streakView: StreakView = { current: shown.current, best: shown.best };
   const number = puzzleNumber(puzzle.date);
-  const done = round.status !== 'playing';
   const result: RoundResult | null =
     done && chart
       ? {
           answer: round.answer,
-          clues: ownPuzzle ? round.clues.map(clue) : [],
+          meaning: poolMeaning(round.answer),
+          clues: ownPuzzle
+            ? round.clues.map((k) => mapClueText(clue(k), reveal))
+            : [],
           score: score(round),
           wrongGuesses: chart.bars,
           players: chart.players,
@@ -129,12 +139,14 @@ export function puzzleView(args: {
     post: ownPuzzle
       ? {
           ...candidate.post,
-          title: bleep(candidate.post.title),
-          body: bleep(candidate.post.body),
+          title: reveal(bleep(candidate.post.title)),
+          body: reveal(bleep(candidate.post.body)),
         }
       : removedPost(puzzle.date),
     clueKinds: [...round.clues],
-    clues: round.clues.slice(0, revealed).map(clue),
+    clues: round.clues
+      .slice(0, revealed)
+      .map((k) => mapClueText(clue(k), reveal)),
     guesses,
     maxGuesses: maxGuesses(round),
     guessesLeft: done ? 0 : maxGuesses(round) - round.guesses.length,
@@ -169,6 +181,20 @@ function credit(
     topPostUrl: topPost?.id ? postLink(answer, topPost.id) : null,
     topPostAuthor: topPost?.id ? topPost.author : null,
   };
+}
+
+/** A clue with `fix` applied to each piece of text it shows. */
+function mapClueText(view: ClueView, fix: (text: string) => string): ClueView {
+  switch (view.kind) {
+    case 'topComment':
+      return { ...view, body: fix(view.body) };
+    case 'about':
+      return { ...view, text: fix(view.text) };
+    case 'topPost':
+      return { ...view, title: fix(view.title) };
+    default:
+      return view;
+  }
 }
 
 /** One clue's content. */
