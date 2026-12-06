@@ -6,7 +6,7 @@ import { normalizeSubreddit } from '../../shared/game/rules';
 import { isCrude } from './crude';
 import type { PoolEntry } from '../../shared/pool';
 import type { SourceComment, SourcePost, SubredditFacts } from './source';
-import { spelledOut } from '../../shared/pool-meanings';
+import { shortForms, spelledOut } from '../../shared/pool-meanings';
 
 /** A community needs this many members to be a fair puzzle. */
 export const MIN_SUBSCRIBERS = 10_000;
@@ -137,12 +137,15 @@ export function maskGiveaways(text: string, entry: PoolEntry): string {
 }
 
 /**
- * Mask a spelled-out form of the answer (see SPELLED_OUT) while a round is
- * being played. Text without one comes back unchanged.
+ * Mask a spelled-out form or short form of the answer (see SPELLED_OUT and
+ * SHORT_FORMS) while a round is being played. Text without one comes back
+ * unchanged.
  */
 export function maskSpelledOut(text: string, answer: string): string {
-  const pattern = spelledOut(answer);
-  return pattern ? text.replace(pattern, MASK) : text;
+  return [spelledOut(answer), shortForms(answer)].reduce(
+    (out, pattern) => (pattern ? out.replace(pattern, MASK) : out),
+    text
+  );
 }
 
 /** Put the answer back where maskGiveaways hid it, once a round is over. */

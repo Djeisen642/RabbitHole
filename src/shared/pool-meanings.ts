@@ -95,6 +95,40 @@ export const SPELLED_OUT: Readonly<Record<string, RegExp>> = {
   APStudents: /\badvanced placement\b/gi,
 };
 
+/**
+ * All-caps short forms a community uses for its own topic ("IF" in
+ * r/intermittentfasting). Like SPELLED_OUT they are masked only while a
+ * round is played, and they match in capitals alone, so "if" and "at" stay
+ * words. A short form inside shouted text ("WHAT IF", "IF OMAD") is left
+ * alone, which misses a few but never masks a whole shouted sentence.
+ */
+export const SHORT_FORMS: Readonly<Record<string, readonly string[]>> = {
+  intermittentfasting: ['IF'],
+  Ultralight: ['UL'],
+  AppalachianTrail: ['AT'],
+  financialindependence: ['FI'],
+  FirstTimeHomeBuyer: ['FTHB'],
+  WritingPrompts: ['WP'],
+  electricvehicles: ['EV', 'EVs'],
+  MachineLearning: ['ML'],
+  RealTimeStrategy: ['RTS'],
+  humanresources: ['HR'],
+};
+
+/** The pattern for an answer's short forms, if it has any. */
+export function shortForms(name: string): RegExp | null {
+  const key = Object.keys(SHORT_FORMS).find(
+    (k) => k.toLowerCase() === name.toLowerCase()
+  );
+  const forms = key ? SHORT_FORMS[key] : undefined;
+  if (!forms) return null;
+  // Not next to another all-caps word, and not AT&T.
+  return new RegExp(
+    `(?<!\\b[A-Z]{2,}[ \\t]+)\\b(?:${forms.join('|')})(?:['\u2019]?ing)?\\b(?![ \\t]+[A-Z]{2,}\\b|&)`,
+    'g'
+  );
+}
+
 /** The spelled-out pattern for an answer, if it has one. */
 export function spelledOut(name: string): RegExp | null {
   const key = Object.keys(SPELLED_OUT).find(
