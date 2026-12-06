@@ -18,6 +18,7 @@ import MiniSearch from 'minisearch';
 import type { SearchOptions } from 'minisearch';
 import { CATEGORY_TOPICS, POOL_TOPICS } from './pool-topics';
 import { POOL_NEIGHBORS } from './pool-neighbors';
+import { SHORT_FORMS } from './pool-meanings';
 import { searchQuery, wordsOf } from './search';
 
 export type PoolCategory =
@@ -54,6 +55,14 @@ export type PoolEntry = {
    */
   newsHeavy?: boolean;
 };
+
+/** Short forms by lowercased name, for spellings(). */
+const SHORT_BY_NAME = new Map(
+  Object.entries(SHORT_FORMS).map(([name, forms]) => [
+    name.toLowerCase(),
+    forms,
+  ])
+);
 
 export const POOL: readonly PoolEntry[] = POOL_DATA;
 
@@ -109,9 +118,13 @@ export const CONTAINS_MIN_CHARS = 3;
 /** Shortest typed word that may have one wrong, missing or extra letter. */
 export const TYPO_MIN_CHARS = 5;
 
-/** Every spelling of an entry, normalized. */
+/**
+ * Every spelling of an entry, normalized: its name, its aliases and the
+ * short forms its posts use ("MIL", "WP"), so typing one finds it.
+ */
 function spellings(entry: PoolEntry): string[] {
-  return [entry.name, ...entry.aliases].map(normalizeSubreddit);
+  const short = SHORT_BY_NAME.get(entry.name.toLowerCase()) ?? [];
+  return [entry.name, ...entry.aliases, ...short].map(normalizeSubreddit);
 }
 
 /** The pool entry a typed name refers to (by name or alias), if any. */
@@ -263,8 +276,8 @@ function spellingsFor(pool: readonly PoolEntry[]): Map<string, string> {
  * 5. as 2, allowing one edit in typed words of TYPO_MIN_CHARS letters or
  *    more ("keybords").
  *
- * A name or alias typed in full comes first ("mil" puts JUSTNOMIL ahead of
- * the many names starting with mil). Shorter input returns nothing, and the
+ * A name, alias or short form typed in full comes first ("mil" puts
+ * JUSTNOMIL ahead of the many names starting with mil). Shorter input returns nothing, and the
  * limit keeps the pool from being listed.
  */
 export function suggest(

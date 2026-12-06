@@ -274,7 +274,7 @@ export const POOL_DATA: readonly PoolEntry[] = [
   e('life', 'unpopularopinion', ['unpopular opinion']),
   e('life', 'ZeroWaste', ['zero waste']),
   e('life', 'entitledparents', ['entitled parents']),
-  e('life', 'JUSTNOMIL', ['justno mil', 'jnmil', 'mil']),
+  e('life', 'JUSTNOMIL', ['justno mil', 'jnmil']),
   e('life', 'legaladvice', ['legal advice']),
   e('life', 'AskUK', ['ask uk']),
   e('life', 'AskEurope', ['ask europe']),

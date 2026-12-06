@@ -114,6 +114,11 @@ export const SHORT_FORMS: Readonly<Record<string, readonly string[]>> = {
   RealTimeStrategy: ['RTS'],
   humanresources: ['HR'],
   JUSTNOMIL: ['MIL', 'MILs'],
+  personalfinance: ['PF'],
+  buildapc: ['BAPC'],
+  harrypotter: ['HP'],
+  StardewValley: ['SDV'],
+  rpg: ['TTRPG', 'TTRPGs'],
 };
 
 /** The pattern for an answer's short forms, if it has any. */

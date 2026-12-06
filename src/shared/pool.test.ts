@@ -13,7 +13,7 @@ import {
   topicsOf,
 } from './pool';
 import type { PoolEntry } from './pool';
-import { POOL_MEANINGS } from './pool-meanings';
+import { POOL_MEANINGS, SHORT_FORMS } from './pool-meanings';
 import { POOL_NEIGHBORS } from './pool-neighbors';
 import { POOL_TOPICS } from './pool-topics';
 import { TOP_SUBS } from './top-subs-data';
@@ -221,8 +221,9 @@ describe('suggest', () => {
     ]);
     // "chess" is a name, so it outranks subs whose topic is chess-like.
     expect(suggest('chess', CURATED)[0]).toBe('chess');
-    // An alias typed in full comes first, ahead of names starting with it.
-    expect(suggest('mil')[0]).toBe('JUSTNOMIL');
+    // A short form typed in full comes first, ahead of names starting with it.
+    for (const [name, forms] of Object.entries(SHORT_FORMS))
+      for (const form of forms) expect(suggest(form)[0], form).toBe(name);
     const food = suggest('food', CURATED);
     expect(food).toHaveLength(SUGGEST_LIMIT);
     for (const name of food)
