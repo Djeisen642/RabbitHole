@@ -32,7 +32,7 @@ function statusLine(p: PuzzleResponse): string {
   if (p.status === 'failed')
     return 'Stumped today. Hop back at midnight ET for a new one.';
   if (p.guesses.length > 0)
-    return `${p.guessesLeft} guesses left. Keep digging.`;
+    return `${p.guessesLeft} ${p.guessesLeft === 1 ? 'guess' : 'guesses'} left. Keep digging.`;
   return `One post, ${p.maxGuesses} guesses. Which community is it from?`;
 }
 

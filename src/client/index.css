@@ -167,9 +167,14 @@ body {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+/* The box and the "?" share one grid cell, so the "?" sits inside the box.
+   (A bare text node was placed in a second row, under the box.) */
+.rh-help::before,
+.rh-help span {
+  grid-area: 1 / 1;
+}
 .rh-help::before {
   content: '';
-  grid-area: 1 / 1;
   width: 24px;
   height: 24px;
   border: 2px solid var(--soil);
@@ -380,17 +385,16 @@ body {
   outline-offset: 2px;
   border-radius: var(--wobble-sm);
 }
+.rh-clue-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+}
 .rh-clue-label {
-  flex: none;
   font: 600 15px/1.2 var(--display);
   color: var(--soil);
 }
-.rh-clue.open .rh-clue-label {
-  flex: 1 1 auto;
-}
 .rh-clue-peek {
-  flex: 1 1 auto;
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -530,9 +534,6 @@ body {
   font-size: 14px;
   line-height: 1.3;
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .rh-hint-row {
   display: flex;
@@ -542,8 +543,6 @@ body {
 .rh-hint-row .rh-hint {
   flex: 1;
   min-width: 0;
-  /* Wrap rather than cut the hint short beside Skip on a narrow phone. */
-  white-space: normal;
 }
 .rh-skip {
   flex: none;
@@ -847,6 +846,14 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
+}
+/* One line whatever the label ("Copy result", "Copied"), so the dock keeps
+   its height when the label changes. Less side padding and text that eases
+   down on narrow phones keep both labels inside a half-width button. */
+.rh-result-actions .rh-button {
+  white-space: nowrap;
+  padding-inline: 10px;
+  font-size: clamp(15px, 4.4vw, 18px);
 }
 .rh-result-actions .rh-share {
   grid-column: 1 / -1;

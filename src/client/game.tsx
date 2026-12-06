@@ -225,7 +225,7 @@ export const App = () => {
                 setHowTo(true);
               }}
             >
-              ?
+              <span aria-hidden="true">?</span>
             </button>
           </div>
           {puzzle ? (
