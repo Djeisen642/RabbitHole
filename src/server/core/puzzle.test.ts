@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CURATED, POOL, findEntry } from '../../shared/pool';
-import type { PoolEntry } from '../../shared/pool';
+import type { PoolCategory, PoolEntry } from '../../shared/pool';
 import { MOCK_SALT, createMockDeps } from './mock/mock-deps';
 import type { MockDeps } from './mock/mock-deps';
 import { MOCK_POOL, createMockSource } from './mock/mock-source';
@@ -17,6 +17,7 @@ import { buildPuzzle, checkSub } from './puzzle-build';
 import {
   CATEGORY_GAP_DAYS,
   REUSE_DAYS,
+  categoryOrder,
   pickOrder,
   pickPuzzle,
   pickSalt,
@@ -87,13 +88,15 @@ describe('pickOrder', () => {
 
 describe('spreading picks across categories', () => {
   it('tilts first picks away from the biggest categories', () => {
+    const sizes = new Map<PoolCategory, number>();
+    for (const e of POOL)
+      sizes.set(e.category, (sizes.get(e.category) ?? 0) + 1);
     const counts = new Map<string, number>();
     let date = '2027-01-01';
-    const days = 1000;
+    const days = 2000;
     for (let i = 0; i < days; i += 1) {
-      const first = pickOrder(POOL, date, new Set(), MOCK_SALT)[0];
-      if (first)
-        counts.set(first.category, (counts.get(first.category) ?? 0) + 1);
+      const first = categoryOrder(sizes, date, MOCK_SALT)[0];
+      if (first) counts.set(first, (counts.get(first) ?? 0) + 1);
       date = addDays(date, 1);
     }
     const share = (...names: string[]) =>
@@ -101,7 +104,7 @@ describe('spreading picks across categories', () => {
     // Work and life are a third of the pool but well under that of picks.
     expect(share('work', 'life')).toBeLessThan(0.26);
     expect(share('sports', 'animals', 'nature')).toBeGreaterThan(0.04);
-    expect(counts.size).toBe(new Set(POOL.map((e) => e.category)).size);
+    expect(counts.size).toBe(sizes.size);
   });
 
   it(`tries other categories before the last ${String(CATEGORY_GAP_DAYS)} days'`, () => {

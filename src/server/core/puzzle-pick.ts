@@ -90,9 +90,13 @@ export function pickOrder(
     list.push(entry);
     byCategory.set(entry.category, list);
   }
-  const categories = [...byCategory].map(([category, entries]) => ({
-    category,
-    entries: entries
+  const shuffled = categoryOrder(
+    new Map([...byCategory].map(([c, entries]) => [c, entries.length])),
+    date,
+    salt,
+    recentCategories
+  ).map((category) =>
+    (byCategory.get(category) ?? [])
       .map((entry) => ({
         entry,
         key: keyed(salt, date, entry.name.toLowerCase()),
@@ -101,27 +105,44 @@ export function pickOrder(
         (a, b) =>
           a.key.localeCompare(b.key) || a.entry.name.localeCompare(b.entry.name)
       )
-      .map(({ entry }) => entry),
-    // Weighted shuffle (Efraimidis and Spirakis): u^(1/w), highest first.
-    key:
-      keyedUnit(salt, date, `category:${category}`) **
-      (1 / Math.sqrt(entries.length)),
-    recent: recentCategories.has(category),
-  }));
-  categories.sort(
-    (a, b) =>
-      Number(a.recent) - Number(b.recent) ||
-      b.key - a.key ||
-      a.category.localeCompare(b.category)
+      .map(({ entry }) => entry)
   );
-  const deepest = Math.max(0, ...categories.map((c) => c.entries.length));
+  const deepest = Math.max(0, ...shuffled.map((entries) => entries.length));
   const order: PoolEntry[] = [];
   for (let i = 0; i < deepest; i += 1)
-    for (const { entries } of categories) {
+    for (const entries of shuffled) {
       const entry = entries[i];
       if (entry) order.push(entry);
     }
   return order;
+}
+
+/**
+ * The order categories are tried in for a date: a weighted shuffle
+ * (Efraimidis and Spirakis, u^(1/w), highest first) where each category
+ * weighs the square root of its free subs, with `recent` ones moved last.
+ */
+export function categoryOrder(
+  sizes: ReadonlyMap<PoolCategory, number>,
+  date: PuzzleDate,
+  salt: string,
+  recent: ReadonlySet<PoolCategory> = new Set()
+): PoolCategory[] {
+  return [...sizes]
+    .filter(([, size]) => size > 0)
+    .map(([category, size]) => ({
+      category,
+      key:
+        keyedUnit(salt, date, `category:${category}`) ** (1 / Math.sqrt(size)),
+      recent: recent.has(category),
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.recent) - Number(b.recent) ||
+        b.key - a.key ||
+        a.category.localeCompare(b.category)
+    )
+    .map(({ category }) => category);
 }
 
 /** Subs picked within REUSE_DAYS of a date, with the day each was picked. */
