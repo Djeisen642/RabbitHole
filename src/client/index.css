@@ -180,8 +180,6 @@ body {
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  /* A playful lean, like the display font's own "?". */
-  transform: rotate(12deg);
 }
 .rh-help circle {
   fill: currentColor;
@@ -193,6 +191,8 @@ body {
   height: 24px;
   border: 2px solid var(--soil);
   border-radius: var(--wobble-sm);
+  /* A hand-drawn lean on the box; the "?" inside stays upright. */
+  transform: rotate(-8deg);
 }
 .rh-help:focus-visible {
   outline: 3px solid var(--focus);
