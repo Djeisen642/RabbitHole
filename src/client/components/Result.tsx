@@ -5,7 +5,10 @@ import { copyText } from '../lib/clipboard';
 import { fitFontSize, nameParts } from '../lib/format';
 import { onReddit, toast, visit } from '../lib/platform';
 
-/** End of round: the answer, the score, what others guessed, and the comments. */
+/**
+ * End of round: the answer, the score, what others guessed (each a link, so a
+ * wrong guess can lead down another hole), and the comments.
+ */
 export function Result({
   result,
   solved,
@@ -50,7 +53,12 @@ export function Result({
         ) : (
           result.wrongGuesses.map((bar) => (
             <div className="rh-bar" key={bar.name}>
-              <span className="name">r/{bar.name}</span>
+              <OutLink
+                url={`https://www.reddit.com/r/${bar.name}/`}
+                className="name"
+              >
+                r/{bar.name}
+              </OutLink>
               <span className="rh-muted">{bar.percent}%</span>
               <span className="fill" aria-hidden="true">
                 <span style={{ width: `${Math.max(3, bar.percent)}%` }} />

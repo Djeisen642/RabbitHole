@@ -883,6 +883,8 @@ body {
   font-size: 14px;
 }
 .rh-bar .name {
+  /* A link, but a quiet one: five bold underlined names crowd the chart. */
+  font-weight: inherit;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
