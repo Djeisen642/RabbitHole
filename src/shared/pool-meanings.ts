@@ -33,8 +33,6 @@ export const POOL_MEANINGS: Readonly<Record<string, string>> = {
     'Named for Vanguard founder John Bogle: simple, low-cost index investing.',
   churning: 'Earning credit card sign-up bonuses to pay for travel.',
   overemployed: 'People working two or more remote jobs at once.',
-  Residency:
-    'Doctors in residency, the hospital training years after medical school.',
   ems: 'Short for Emergency Medical Services: EMTs, paramedics and those training to be one.',
   edmproduction:
     'Making electronic dance music, from first beat to finished track.',
