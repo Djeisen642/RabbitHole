@@ -12,6 +12,7 @@ import {
   postProblem,
   stripNameTags,
   subredditProblem,
+  upbeatFirst,
 } from './filters';
 import type { PuzzleSource, SourcePost, SubredditFacts } from './source';
 import type { StoredCandidate, PuzzleContent } from './puzzle-store';
@@ -110,8 +111,8 @@ export async function buildPuzzle(
   const problem = subredditProblem(facts, posts);
   if (problem || !facts) return { problem: problem ?? 'not found' };
 
-  const passing = posts.filter(
-    (p) => !exclude.has(p.id) && postProblem(p, entry) === null
+  const passing = upbeatFirst(
+    posts.filter((p) => !exclude.has(p.id) && postProblem(p, entry) === null)
   );
   if (passing.length === 0) return { problem: 'no usable text posts' };
 

@@ -22,6 +22,7 @@ import {
   postProblem,
   stripNameTags,
   subredditProblem,
+  upbeatFirst,
 } from './filters';
 import type { SourceComment, SourcePost, SubredditFacts } from './source';
 
@@ -286,6 +287,26 @@ describe('postProblem', () => {
     expect(
       postProblem(post({ title: 'Saw the northern lights last night' }), canada)
     ).toBeNull();
+  });
+});
+
+describe('upbeatFirst', () => {
+  it('tries complaints last, keeping the order otherwise', () => {
+    const rant = post({
+      id: 't3_rant',
+      title: 'Rant: my landlord refuses to fix the heat',
+      body: 'He ignores every text and now threatens to keep my deposit. I am sick of this, it is ridiculous and I am furious.',
+    });
+    const loaf = post({ id: 't3_loaf' });
+    const crumb = post({
+      id: 't3_crumb',
+      title: 'Finally nailed the crumb, so happy',
+    });
+    expect(upbeatFirst([rant, loaf, crumb]).map((p) => p.id)).toEqual([
+      't3_loaf',
+      't3_crumb',
+      't3_rant',
+    ]);
   });
 });
 

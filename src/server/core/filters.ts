@@ -2,6 +2,7 @@
  * Content filters and clue building for the daily picker. Pure functions:
  * no Reddit or Redis calls, so every rule here is unit tested.
  */
+import Sentiment from 'sentiment';
 import { normalizeSubreddit } from '../../shared/game/rules';
 import { isCrude } from './crude';
 import type { PoolEntry } from '../../shared/pool';
@@ -262,6 +263,31 @@ export function postProblem(post: SourcePost, entry: PoolEntry): string | null {
   if (entry.newsHeavy && looksLikeNews(title, post.flair))
     return 'news or politics';
   return null;
+}
+
+const sentiment = new Sentiment();
+/** Words AFINN doesn't score that mark a post as a vent. */
+const VENT_WORDS = { rant: -3, ranting: -3, vent: -2, venting: -3, ugh: -2 };
+/** Average AFINN score per word below which a post reads as a complaint. */
+export const COMPLAINY_BELOW = -0.1;
+
+/**
+ * Whether a post reads as a complaint or a vent (AFINN word scores via the
+ * sentiment package, averaged over the title and body). Complaints make a
+ * glum puzzle, but in some communities nearly every post is one, so they
+ * are tried last rather than rejected.
+ */
+export function isComplainy(post: SourcePost): boolean {
+  const { comparative } = sentiment.analyze(`${post.title}\n${post.body}`, {
+    extras: VENT_WORDS,
+  });
+  return comparative < COMPLAINY_BELOW;
+}
+
+/** Posts in the same order, with complaints moved after everything else. */
+export function upbeatFirst<T extends SourcePost>(posts: readonly T[]): T[] {
+  const complainy = posts.filter(isComplainy);
+  return [...posts.filter((p) => !complainy.includes(p)), ...complainy];
 }
 
 /**
