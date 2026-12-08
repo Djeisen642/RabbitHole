@@ -2,6 +2,7 @@
  * Content filters and clue building for the daily picker. Pure functions:
  * no Reddit or Redis calls, so every rule here is unit tested.
  */
+import Sentiment from 'sentiment';
 import { normalizeSubreddit } from '../../shared/game/rules';
 import { isCrude } from './crude';
 import type { PoolEntry } from '../../shared/pool';
@@ -220,6 +221,22 @@ const META_TITLE: readonly RegExp[] = [
   /\[meta\]/i,
   /\b(no|ban|banning|allow|allowing) (ai|a\.i\.)\b/i,
   /\bai[\s-](ban|policy|rule)\b/i,
+  // Gripes about the community: "the mods" alone stays allowed (game mods).
+  /\bmods? (remove[ds]?|removing|deleted?|ban(ned)?|lock(ed)?)\b/i,
+  /\b(gone|going) downhill\b/i,
+  /\blow[\s-]effort (posts?|content|memes)\b/i,
+  /\bpeople (here|on here|in this (sub|community))\b/i,
+  /\b(gatekeep|elitis[mt])/i,
+  /\bunsubscrib/i,
+  /\bpower[\s-]trip/i,
+  /\bcan we (please )?(stop|ban|get rid of)\b/i,
+  /\baround here\b/i,
+];
+/** Gripes about the community that also give a post away from its body. */
+const META_BODY: readonly RegExp[] = [
+  /\bunsubscrib/i,
+  /\bpower[\s-]trip/i,
+  /\b(this|the) (sub|subreddit|community) (has|is) (gone|going) downhill\b/i,
 ];
 const META_FLAIR =
   /\b(meta|mod (post|announcement|note|news)|moderators?|announcements?|sub(reddit)? (news|update|rules?))\b/i;
@@ -228,6 +245,47 @@ const META_FLAIR =
 export function looksLikeMeta(title: string, flair: string | null): boolean {
   if (flair !== null && META_FLAIR.test(flair)) return true;
   return META_TITLE.some((re) => re.test(title));
+}
+
+/**
+ * Phrases of suicide or self-harm, in the words people use rather than
+ * clinical ones. A post with any of them is never a puzzle: a crisis is
+ * not a game, and a miss costs only one post. Errs broad on purpose.
+ */
+const SELF_HARM: readonly RegExp[] = [
+  /\bsuicid/i,
+  /\bself[\s-]?harm/i,
+  /\b(kill|killing|hurt|hurting|cutting) myself\b/i,
+  /\bend(ing)? (it all|my life|things)\b/i,
+  /\b(thinking about|thought about|going to|want to|planning to|planning on) end(ing)? it\b(?! with)/i,
+  /\b(done|tired of) (trying|living|being alive|existing)\b/i,
+  /\b(don'?t|do not) want to do this anymore\b/i,
+  /\bgoodbye (everyone|all|world|reddit)\b/i,
+  /\b(better|be) off without me\b/i,
+  /\b(don'?t|do not) want to (wake up|be here|live|exist)/i,
+  /\bhoping i (don'?t|do not|won'?t) wake up/i,
+  /\b(can'?t|cannot|can not|don'?t think i can) (keep going|go on)\b/i,
+  /\b(no reason|nothing left) to live\b/i,
+  /\b(don'?t|do not) see the point (of|in) (anything|living|life|going on)/i,
+  /\bwant (the|this) pain to (stop|end)\b/i,
+  /\bwon'?t be (around|here) (much longer|anymore)/i,
+  /\b(wrote|written|writing) (letters|a letter|a note|notes) to my (family|kids|parents|wife|husband)/i,
+  /\b(feel like (such )?|i'?m (just )?)a burden\b/i,
+  /\b(want to|wish i could) disappear\b/i,
+  /\bnot (going to |gonna )?be (here|around) (much longer|anymore)/i,
+  /\btalk me out of it\b/i,
+  /\b(take|taking|took) all (of )?my (pills|meds)\b/i,
+  /\bi (just )?(want|wanted|hope|wish) (to )?(not|never) wake up\b/i,
+  /\b(just|to) not wake up (tomorrow|one day|some day)/i,
+  /\bi (can'?t|cannot) do this anymore\b/i,
+  /\bwant (it|everything) to (be over|end)\b/i,
+  /\b(not|don'?t) plan on being (here|around)\b/i,
+  /\bnobody would (even )?(notice|care|miss me)\b/i,
+];
+
+/** Whether text talks about suicide or self-harm. */
+export function mentionsSelfHarm(text: string): boolean {
+  return SELF_HARM.some((re) => re.test(text));
 }
 
 const GONE = new Set(['[removed]', '[deleted]']);
@@ -258,10 +316,56 @@ export function postProblem(post: SourcePost, entry: PoolEntry): string | null {
   }
   if (containsGiveaway(title, entry)) return 'title names the sub';
   if (containsGiveaway(body, entry)) return 'body names the sub';
-  if (looksLikeMeta(title, post.flair)) return 'about the sub itself';
+  if (looksLikeMeta(title, post.flair) || META_BODY.some((re) => re.test(body)))
+    return 'about the sub itself';
+  if (mentionsSelfHarm(`${title}\n${body}`)) return 'self-harm';
   if (entry.newsHeavy && looksLikeNews(title, post.flair))
     return 'news or politics';
   return null;
+}
+
+const sentiment = new Sentiment();
+/** Words AFINN doesn't score that mark a post as a vent. */
+const VENT_WORDS = { rant: -3, ranting: -3, vent: -2, venting: -3, ugh: -2 };
+/** Average AFINN score per word below which a post reads as a complaint. */
+export const COMPLAINY_BELOW = -0.1;
+
+/**
+ * Entitled-customer stories: the manager, the demand, the one-star review.
+ * Their words are mostly neutral, so AFINN alone scores them as calm.
+ */
+const ENTITLED: readonly RegExp[] = [
+  /\b(speak|talk|speaking|talking) (to|with) (the|a|your|their|her|his) (manager|supervisor)\b/i,
+  /\b(contact|contacting|call|calling) (the|a|your|their|her|his) (manager|supervisor|corporate)\b/i,
+  /\bshouldn'?t (be allowed to )?work with the public\b/i,
+  /\basked for (the|a) (manager|supervisor)\b/i,
+  /\bdemand(ed|ing)\b/i,
+  /\bone[\s-]star review\b/i,
+  /\b(left )?(no|zero) tip\b/i,
+  /\bunacceptable\b/i,
+  /\bcompensation\b/i,
+  /\b(was|am) i (wrong|the asshole)\b/i,
+  /\b(emailed|called|complained to|reported (him|her|them) to) (the )?(hoa|principal|superintendent|corporate|manager|landlord|teacher)\b/i,
+];
+
+/**
+ * Whether a post reads as a complaint, a vent or an entitled-customer
+ * story: AFINN word scores (the sentiment package) averaged over the title
+ * and body, or one of the ENTITLED phrases. Complaints make a glum puzzle,
+ * but in some communities nearly every post is one, so they are tried last
+ * rather than rejected.
+ */
+export function isComplainy(post: SourcePost): boolean {
+  const text = `${post.title}\n${post.body}`;
+  if (ENTITLED.some((re) => re.test(text))) return true;
+  const { comparative } = sentiment.analyze(text, { extras: VENT_WORDS });
+  return comparative < COMPLAINY_BELOW;
+}
+
+/** Posts in the same order, with complaints moved after everything else. */
+export function upbeatFirst<T extends SourcePost>(posts: readonly T[]): T[] {
+  const complainy = posts.filter(isComplainy);
+  return [...posts.filter((p) => !complainy.includes(p)), ...complainy];
 }
 
 /**
@@ -306,7 +410,7 @@ export function pickTopComment(
     const body = c.body.trim();
     if (c.stickied || c.removed || c.distinguished) continue;
     if (BOTS.has(c.author.toLowerCase()) || GONE.has(body)) continue;
-    if (wordCount(body) < MIN_COMMENT_WORDS) continue;
+    if (wordCount(body) < MIN_COMMENT_WORDS || mentionsSelfHarm(body)) continue;
     const trimmed = truncateComment(body, MAX_COMMENT_WORDS, MAX_COMMENT_CHARS);
     const masked = maskGiveaways(trimmed, entry);
     // Masking only replaces whole words; a name glued into another word
@@ -342,7 +446,7 @@ export function pickTopPost(
     if (GONE.has(title)) continue;
     if (title.length < MIN_TITLE_CHARS || title.length > MAX_TITLE_CHARS)
       continue;
-    if (looksLikeMeta(title, post.flair)) continue;
+    if (looksLikeMeta(title, post.flair) || mentionsSelfHarm(title)) continue;
     if (entry.newsHeavy && looksLikeNews(title, post.flair)) continue;
     const masked = maskGiveaways(title, entry);
     if (containsGiveaway(masked, entry)) continue;

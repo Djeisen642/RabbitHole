@@ -278,4 +278,16 @@ export const GUESS_ONLY_DATA: readonly PoolEntry[] = [
   country('mexico', ['mexican', 'mexicans']),
   g('learning', 'badhistory', ['bad history']),
   g('gaming', 'minecraftsuggestions', ['minecraft suggestions']),
+
+  // Former answers taken out because their top posts are often about
+  // suicide or crisis, which no filter catches every time.
+  g('life', 'Advice'),
+  g('life', 'offmychest', ['off my chest']),
+  g('life', 'confession'),
+  g('life', 'povertyfinance', ['poverty finance']),
+  g('life', 'SeriousConversation', ['serious conversation']),
+  g('life', 'morbidquestions', ['morbid questions']),
+  g('work', 'Layoffs'),
+  g('work', 'Residency'),
+  g('work', 'Veterans'),
 ];
