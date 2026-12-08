@@ -288,24 +288,43 @@ describe('postProblem', () => {
       postProblem(post({ title: 'Saw the northern lights last night' }), canada)
     ).toBeNull();
   });
+
+  it('rejects posts about suicide or self-harm, not ones that only sound close', () => {
+    for (const title of [
+      "I don't think I can keep going",
+      'Anyone else feel like a burden?',
+      'Goodbye everyone',
+    ])
+      expect(postProblem(post({ title }), breadit), title).toBe('self-harm');
+    for (const title of [
+      'Thinking about ending it with my running club',
+      'My toddler would not wake up from his nap',
+    ])
+      expect(postProblem(post({ title }), breadit), title).toBeNull();
+  });
 });
 
 describe('upbeatFirst', () => {
-  it('tries complaints last, keeping the order otherwise', () => {
+  it('tries complaints and Karen stories last, keeping the order otherwise', () => {
     const rant = post({
       id: 't3_rant',
       title: 'Rant: my landlord refuses to fix the heat',
       body: 'He ignores every text and now threatens to keep my deposit. I am sick of this, it is ridiculous and I am furious.',
+    });
+    const karen = post({
+      id: 't3_karen',
+      title: 'Restaurant refused my coupon so I asked for the manager',
     });
     const loaf = post({ id: 't3_loaf' });
     const crumb = post({
       id: 't3_crumb',
       title: 'Finally nailed the crumb, so happy',
     });
-    expect(upbeatFirst([rant, loaf, crumb]).map((p) => p.id)).toEqual([
+    expect(upbeatFirst([rant, loaf, karen, crumb]).map((p) => p.id)).toEqual([
       't3_loaf',
       't3_crumb',
       't3_rant',
+      't3_karen',
     ]);
   });
 });
@@ -332,6 +351,8 @@ describe('looksLikeMeta', () => {
       '[Meta] Thoughts on the new flair system',
       'We need to ban AI images already',
       'The moderators removed my post for no reason',
+      'This place has gone downhill',
+      'Unpopular opinion: people here are elitist gatekeepers',
     ])
       expect(looksLikeMeta(title, null), title).toBe(true);
     expect(looksLikeMeta('Thoughts on the redesign', 'Meta')).toBe(true);
