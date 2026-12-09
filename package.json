@@ -36,7 +36,7 @@
     "obscenity": "0.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remove-markdown": "0.8.2",
+    "remove-markdown": "0.8.3",
     "sentiment": "5.0.2"
   },
   "devDependencies": {
