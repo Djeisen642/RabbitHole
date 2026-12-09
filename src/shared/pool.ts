@@ -97,6 +97,9 @@ const TOP: readonly (PoolEntry & { members: number })[] = (() => {
  */
 export const GUESSABLE: readonly PoolEntry[] = [...CURATED, ...TOP];
 
+/** The weight of a hand-picked community; top communities weigh less. */
+const HAND_PICKED_WEIGHT = 2;
+
 /**
  * How much a search hit counts: hand-picked communities first, then the
  * top communities by size, so "ask" offers r/AskReddit before a smaller
@@ -104,7 +107,7 @@ export const GUESSABLE: readonly PoolEntry[] = [...CURATED, ...TOP];
  */
 function weightOf(entry: PoolEntry): number {
   const members = (entry as { members?: number }).members;
-  if (members === undefined) return 2;
+  if (members === undefined) return HAND_PICKED_WEIGHT;
   return 1 + Math.min(0.9, Math.log10(Math.max(members, 1)) / 10);
 }
 
@@ -149,6 +152,8 @@ export function findEntry(
 type Indexed = {
   id: number;
   name: string;
+  /** The words of the name, for the `words` field; see nameWords(). */
+  nameWords: string;
   aliases: string;
   topics: string;
   weight: number;
@@ -212,6 +217,22 @@ export function topicsOf(entry: PoolEntry): readonly string[] {
   ].filter((topic) => !restatesName(topic, entry));
 }
 
+/**
+ * The words of an entry's name, one per line. An all-lowercase name like
+ * "askscience" has no case changes to split on, so its words come from the
+ * aliases that only spell the name with breaks ("ask science"). Without
+ * them, typing "science" matched askscience as an alias only, ranked below
+ * every name with "Science" in it, and fell off the list.
+ */
+function nameWords(entry: PoolEntry): string {
+  const key = normalizeSubreddit(entry.name);
+  const spelled = [
+    entry.name,
+    ...entry.aliases.filter((a) => normalizeSubreddit(a) === key),
+  ];
+  return [...new Set(spelled.flatMap(wordsOf))].join('\n');
+}
+
 const indexes = new WeakMap<readonly PoolEntry[], MiniSearch<Indexed>>();
 
 function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
@@ -227,7 +248,9 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
           ? doc.topics
           : field.endsWith('Alias')
             ? doc.aliases
-            : doc.name,
+            : field === 'words'
+              ? doc.nameWords
+              : doc.name,
     tokenize: (text, field) =>
       text
         .split('\n')
@@ -241,6 +264,7 @@ function indexFor(pool: readonly PoolEntry[]): MiniSearch<Indexed> {
     pool.map((entry, id) => ({
       id,
       name: entry.name,
+      nameWords: nameWords(entry),
       aliases: entry.aliases.join('\n'),
       topics: topicsOf(entry).join('\n'),
       weight: weightOf(entry),
@@ -282,6 +306,7 @@ function spellingsFor(pool: readonly PoolEntry[]): Map<string, string[]> {
  *
  * 1. the name or an alias starts with the text;
  * 2. each typed word starts a word of the name or an alias ("mech key");
+ *    tiers 1 and 2 are one group, hand-picked names before top communities;
  * 3. from CONTAINS_MIN_CHARS characters, the text appears anywhere;
  * 4. each typed word starts one of the entry's topic words ("bread" finds
  *    Breadit, "food" finds food communities; see `pool-topics.ts`),
@@ -332,8 +357,22 @@ export function suggest(
       for (const hit of search()) add(String(hit['name']));
   };
   for (const name of spellingsFor(pool).get(flat) ?? []) add(name);
-  addTier(() => index.search(flat, whole('start')));
-  addTier(() => index.search(words, byWords));
+  // Tiers 1 and 2 together: hand-picked names first, then the top
+  // communities, each in tier order. A hand-picked name holding the typed
+  // word ("archlinux" for "linux") beats a top community that merely starts
+  // with it ("linuxmemes"), so a possible answer isn't crowded off the list.
+  addTier(() => {
+    const named = [
+      ...index.search(flat, whole('start')),
+      ...index.search(words, byWords),
+    ];
+    const handPicked = (hit: SearchResult): boolean =>
+      Number(hit['weight']) >= HAND_PICKED_WEIGHT;
+    return [
+      ...named.filter(handPicked),
+      ...named.filter((hit) => !handPicked(hit)),
+    ];
+  });
   if (flat.length >= CONTAINS_MIN_CHARS)
     addTier(() => index.search(flat, whole('inner')));
   const before = names.length;

@@ -161,6 +161,28 @@ describe('suggest', () => {
     expect(suggest('eat cheap', CURATED)).toContain('EatCheapAndHealthy');
   });
 
+  it('splits an all-lowercase name with the alias that spells it out', () => {
+    // No case change to split "askscience" on; its alias "ask science" does.
+    expect(suggest('science')).toContain('askscience');
+    expect(suggest('finance')).toContain('personalfinance');
+  });
+
+  it('puts hand-picked word matches before top communities that start with the text', () => {
+    const top = (name: string, members: number) =>
+      ({ name, aliases: [], category: 'general', members }) as PoolEntry;
+    const pool: PoolEntry[] = [
+      ...Array.from({ length: SUGGEST_LIMIT }, (_, i) =>
+        top(`linux${String(i)}`, 1_000_000)
+      ),
+      { name: 'archlinux', aliases: ['arch linux'], category: 'tech' },
+      { name: 'linuxquestions', aliases: [], category: 'tech' },
+    ];
+    expect(suggest('linux', pool).slice(0, 2)).toEqual([
+      'linuxquestions',
+      'archlinux',
+    ]);
+  });
+
   it('forgives one typo from five letters, ranked last', () => {
     const pool: PoolEntry[] = [
       { name: 'MechanicalKeyboards', aliases: [], category: 'hobby' },
