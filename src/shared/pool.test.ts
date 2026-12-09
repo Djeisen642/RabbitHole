@@ -167,6 +167,15 @@ describe('suggest', () => {
     expect(suggest('finance')).toContain('personalfinance');
   });
 
+  it('drops a final y so a word finds its other endings', () => {
+    const pool: PoolEntry[] = [
+      { name: 'AskHistorians', aliases: [], category: 'learning' },
+      { name: 'Economics', aliases: [], category: 'learning' },
+    ];
+    expect(suggest('history', pool)).toEqual(['AskHistorians']);
+    expect(suggest('economy', pool)).toEqual(['Economics']);
+  });
+
   it('puts hand-picked word matches before top communities that start with the text', () => {
     const top = (name: string, members: number) =>
       ({ name, aliases: [], category: 'general', members }) as PoolEntry;
