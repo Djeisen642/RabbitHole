@@ -3,18 +3,18 @@
  * words a name is split into for the search index in `pool.ts`. Kept apart
  * from `pool.ts` so the client can shape its query without bundling the pool.
  */
+import { plainTyped } from './game/rules';
 
 /**
- * The typed text as the suggest endpoint reads it: lowercase, no `r/`, and
- * spaces, dashes and underscores collapsed to single spaces, so word breaks
- * survive. Also the key the client caches suggestions under.
+ * The typed text as the suggest endpoint reads it: plainTyped, apostrophes
+ * dropped ("what's" is "whats"), and any other run of characters a name
+ * can't hold turned into one space, so word breaks survive ("eli5:" is
+ * "eli5"). Also the key the client caches suggestions under.
  */
 export function searchQuery(input: string): string {
-  return input
-    .trim()
-    .toLowerCase()
-    .replace(/^\/?r\//, '')
-    .replace(/[\s_-]+/g, ' ')
+  return plainTyped(input)
+    .replace(/['\u2019]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
 

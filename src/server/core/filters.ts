@@ -76,7 +76,10 @@ export function containsGiveaway(text: string, entry: PoolEntry): boolean {
   if (giveawayPattern(entry).test(text)) return true;
   // Long names glued into other words ("#castironcooking") still count.
   const name = normalizeSubreddit(entry.name);
-  return name.length >= 8 && normalizeSubreddit(text).includes(name);
+  // Only spaces, dashes and underscores close up here: normalizeSubreddit
+  // cuts at a slash after a leading "r/", which would hide the rest.
+  const squashed = text.toLowerCase().replace(/[\s_-]+/g, '');
+  return name.length >= 8 && squashed.includes(name);
 }
 
 /** The answer's name and aliases as regex alternatives, longest first. */

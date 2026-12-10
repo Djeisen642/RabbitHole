@@ -20,6 +20,21 @@ describe('normalizeSubreddit', () => {
     expect(normalizeSubreddit('  /r/Ask_Reddit ')).toBe('askreddit');
     expect(normalizeSubreddit('r/no-sleep')).toBe('nosleep');
   });
+
+  it('ignores punctuation, accents, full-width letters and pasted links', () => {
+    for (const typed of [
+      'r/askscience/',
+      'AskScience!',
+      '"askscience"',
+      'ａｓｋｓｃｉｅｎｃｅ',
+      'reddit.com/r/askscience',
+      'https://www.reddit.com/r/AskScience/comments/abc123/why/',
+    ])
+      expect(normalizeSubreddit(typed), typed).toBe('askscience');
+    expect(normalizeSubreddit("what's this bug")).toBe('whatsthisbug');
+    expect(normalizeSubreddit('Pokémon')).toBe('pokemon');
+    expect(normalizeSubreddit('?')).toBe('');
+  });
 });
 
 describe('isCorrectGuess', () => {
