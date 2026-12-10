@@ -117,6 +117,17 @@ export const TOPIC_MIN = 3;
 export const CONTAINS_MIN_CHARS = 3;
 /** Shortest typed word that may have one wrong, missing or extra letter. */
 export const TYPO_MIN_CHARS = 5;
+/**
+ * Shortest typed word that may have two, which also covers two letters
+ * swapped ("phsyics"): edit distance counts a swap as two edits.
+ */
+export const TWO_TYPOS_MIN_CHARS = 6;
+
+/** How many edits a typed word or name may be off by. */
+function typosAllowed(term: string): number | false {
+  if (term.length >= TWO_TYPOS_MIN_CHARS) return 2;
+  return term.length >= TYPO_MIN_CHARS ? 1 : false;
+}
 
 /** An entry's name and aliases, normalized. */
 function spellings(entry: PoolEntry): string[] {
@@ -286,8 +297,8 @@ function spellingsFor(pool: readonly PoolEntry[]): Map<string, string[]> {
  * 4. each typed word starts one of the entry's topic words ("bread" finds
  *    Breadit, "food" finds food communities; see `pool-topics.ts`),
  *    padded to TOPIC_MIN names with believable neighbours (padTopicHits);
- * 5. as 2, allowing one edit in typed words of TYPO_MIN_CHARS letters or
- *    more ("keybords").
+ * 5. as 1 and 2, allowing one edit from TYPO_MIN_CHARS letters and two
+ *    from TWO_TYPOS_MIN_CHARS ("keybords", "phsyics", "homeimprovment").
  *
  * A name, alias or short form typed in full comes first ("mil" puts
  * JUSTNOMIL ahead of the many names starting with mil). Shorter input returns nothing, and the
@@ -341,14 +352,17 @@ export function suggest(
     index.search(words, { ...byWords, fields: ['topics'], boost: {} })
   );
   padTopicHits(names, before, pool);
-  // With no word long enough for a typo, this would repeat tier 2.
-  if (words.split(' ').some((w) => w.length >= TYPO_MIN_CHARS))
-    addTier(() =>
-      index.search(words, {
-        ...byWords,
-        fuzzy: (term) => (term.length >= TYPO_MIN_CHARS ? 1 : false),
-      })
-    );
+  // Shorter input has no typo to forgive, so this would repeat tiers 1-2.
+  if (flat.length >= TYPO_MIN_CHARS)
+    addTier(() => [
+      // The whole name typed as one word, as players often do.
+      ...index.search(flat, {
+        ...whole('start'),
+        prefix: false,
+        fuzzy: typosAllowed,
+      }),
+      ...index.search(words, { ...byWords, fuzzy: typosAllowed }),
+    ]);
   return names;
 }
 
