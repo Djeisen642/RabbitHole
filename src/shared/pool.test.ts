@@ -174,8 +174,14 @@ describe('suggest', () => {
     expect(suggest('photograpy', CURATED)).toContain('photography');
     expect(suggest('kbd', pool)).toEqual([]);
     expect(suggest('keyboads', pool)).toEqual(['MechanicalKeyboards']);
-    // MiniSearch counts a swap of two letters as two edits.
-    expect(suggest('keybaords', pool)).toEqual([]);
+  });
+
+  it('forgives swapped letters from six, in words or a whole name', () => {
+    expect(suggest('keybaords', CURATED)).toContain('MechanicalKeyboards');
+    expect(suggest('phsyics', CURATED)).toContain('Physics');
+    expect(suggest('cokoing', CURATED)).toContain('Cooking');
+    expect(suggest('homeimprovment', CURATED)).toContain('HomeImprovement');
+    expect(suggest('frgual', CURATED)).toContain('Frugal');
   });
 
   it('finds communities by topic word, below name matches', () => {

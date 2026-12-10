@@ -3,9 +3,10 @@ import { normalizeSubreddit } from './game/rules';
 import { SUGGEST_MIN_CHARS, TOPIC_MIN, suggest } from './pool';
 import { POOL_TOPICS } from './pool-topics';
 
-// About 3,000 searches: a second here, several on a phone. So `npm test`
-// (and with it `npm run deploy`) leaves this file out, and CI runs it with
-// `npm run test:sweep`.
+// About 3,000 searches: a few seconds here, longer on a slow CI runner,
+// since many end in the typo tier. So `npm test` (and with it `npm run
+// deploy`) leaves this file out, CI runs it with `npm run test:sweep`, and
+// it gets more than Vitest's default five seconds.
 describe('topic search', () => {
   it('never lets a topic word, or any start of one, single out a community', () => {
     const typed = new Set<string>();
@@ -24,5 +25,5 @@ describe('topic search', () => {
         short.push(`"${text}": ${found.join(', ')}`);
     }
     expect(short).toEqual([]);
-  });
+  }, 30_000);
 });
