@@ -73,13 +73,29 @@ export function maxGuesses(round: Round): number {
   return round.clues.length + 1;
 }
 
-/** Lowercase, strip a leading "r/" or "/r/", and drop spaces, dashes and underscores. */
-export function normalizeSubreddit(input: string): string {
+/**
+ * Typed text, lowercased, with accents and full-width letters folded to
+ * plain ones ("pokémon", "ａｓｋ"), and a pasted link or an "r/" path cut to
+ * the community's name ("reddit.com/r/askscience/comments/..." gives
+ * "askscience").
+ */
+export function plainTyped(input: string): string {
   return input
-    .trim()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/^\/?r\//, '')
-    .replace(/[\s_-]+/g, '');
+    .trim()
+    .replace(/^(https?:\/\/)?([a-z0-9-]+\.)*reddit\.com(?=\/)/, '')
+    .replace(/^\/?r\/\s*([^/]*).*$/, '$1');
+}
+
+/**
+ * The key a name or a guess is compared by: plainTyped, then only letters
+ * and digits, since a community name has nothing else ("r/AskScience!",
+ * "what's this bug" and "Ask_Science" all match).
+ */
+export function normalizeSubreddit(input: string): string {
+  return plainTyped(input).replace(/[^a-z0-9]/g, '');
 }
 
 /**
@@ -122,10 +138,10 @@ export function cluesRevealed(round: Round): number {
 export function applyGuess(round: Round, guess: string): Round {
   if (round.status !== 'playing') return round;
   const normalized = normalizeSubreddit(guess);
-  if (normalized === '') return round;
   if (
     !isSkip(guess) &&
-    round.guesses.some((g) => normalizeSubreddit(g) === normalized)
+    (normalized === '' ||
+      round.guesses.some((g) => normalizeSubreddit(g) === normalized))
   )
     return round;
 
