@@ -571,6 +571,20 @@ describe('pickAbout', () => {
     ).toBe('Welcome to r/?????! A place to share your loaves and crumb shots.');
   });
 
+  it('drops a sentence naming something close to the answer', () => {
+    const askcarguys: PoolEntry = {
+      name: 'askcarguys',
+      aliases: ['ask car guys'],
+      category: 'life',
+    };
+    expect(
+      pickAbout(
+        'Welcome to r/AskCarFolks! Ask anything about buying, fixing or owning a car.',
+        askcarguys
+      )
+    ).toBe('Ask anything about buying, fixing or owning a car.');
+  });
+
   it('cuts a long description at a sentence end', () => {
     const long = `${'Bakers share loaves and crumb shots here. '.repeat(8)}End`;
     const about = pickAbout(long, breadit);
@@ -608,6 +622,16 @@ describe('jargonWords', () => {
     );
     expect(words).toContain('crumb');
     expect(words).not.toContain('fucking');
+  });
+
+  it('drops words close to the name', () => {
+    const frugal: PoolEntry = { name: 'Frugal', aliases: [], category: 'life' };
+    const words = jargonWords(
+      ['Frugality tips for coupons', 'Coupons and frugality'],
+      frugal
+    );
+    expect(words).toContain('coupons');
+    expect(words).not.toContain('frugality');
   });
 
   it('ranks repeated distinctive words and drops common words and the name', () => {
