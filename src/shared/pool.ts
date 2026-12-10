@@ -306,7 +306,7 @@ function spellingsFor(pool: readonly PoolEntry[]): Map<string, string[]> {
  *
  * 1. the name or an alias starts with the text;
  * 2. each typed word starts a word of the name or an alias ("mech key"),
- *    or does once a final y is dropped ("history" finds AskHistorians);
+ *    or does once a plural s or final y is dropped ("games", "history");
  *    tiers 1 and 2 are one group, hand-picked names before top communities;
  * 3. from CONTAINS_MIN_CHARS characters, the text appears anywhere;
  * 4. each typed word starts one of the entry's topic words ("bread" finds
@@ -363,7 +363,7 @@ export function suggest(
   // word ("archlinux" for "linux") beats a top community that merely starts
   // with it ("linuxmemes"), so a possible answer isn't crowded off the list.
   addTier(() => {
-    const stem = dropFinalY(words);
+    const stem = stemTyped(words);
     const named = [
       ...index.search(flat, whole('start')),
       ...index.search(words, byWords),
@@ -395,16 +395,19 @@ export function suggest(
 }
 
 /**
- * Typed words with a final consonant-plus-y dropped, from TYPO_MIN_CHARS
- * letters, since English drops that y before an ending: "history" becomes
- * "histor", which starts "historians", as "philosophy" does "philosophers".
+ * Typed words cut back to a stem, from TYPO_MIN_CHARS letters: a plural s
+ * goes ("games" finds gaming, "books" suggestmeabook), then a final
+ * consonant-plus-y, since English drops that y before an ending: "history"
+ * becomes "histor", which starts "historians". A double s stays ("chess").
  */
-function dropFinalY(words: string): string {
+function stemTyped(words: string): string {
   return words
     .split(' ')
-    .map((w) =>
-      w.length >= TYPO_MIN_CHARS && /[^aeiou]y$/.test(w) ? w.slice(0, -1) : w
-    )
+    .map((w) => {
+      if (w.length < TYPO_MIN_CHARS) return w;
+      const single = /[^s]s$/.test(w) ? w.slice(0, -1) : w;
+      return /[^aeiou]y$/.test(single) ? single.slice(0, -1) : single;
+    })
     .join(' ');
 }
 

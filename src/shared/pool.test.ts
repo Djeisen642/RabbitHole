@@ -167,13 +167,17 @@ describe('suggest', () => {
     expect(suggest('finance')).toContain('personalfinance');
   });
 
-  it('drops a final y so a word finds its other endings', () => {
+  it('drops a plural s or final y so a word finds its other endings', () => {
     const pool: PoolEntry[] = [
       { name: 'AskHistorians', aliases: [], category: 'learning' },
       { name: 'Economics', aliases: [], category: 'learning' },
+      { name: 'gamedev', aliases: [], category: 'gaming' },
+      { name: 'Homebrewing', aliases: [], category: 'food' },
     ];
     expect(suggest('history', pool)).toEqual(['AskHistorians']);
     expect(suggest('economy', pool)).toEqual(['Economics']);
+    expect(suggest('games', pool)).toEqual(['gamedev']);
+    expect(suggest('homes', pool)).toEqual(['Homebrewing']);
   });
 
   it('puts hand-picked word matches before top communities that start with the text', () => {
