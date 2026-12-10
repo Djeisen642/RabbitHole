@@ -94,6 +94,37 @@ function giveawayTerms(entry: PoolEntry): string {
     .join('|');
 }
 
+/** Leading letters a word must share with the answer to count as a near name. */
+const NEAR_NAME_MIN_CHARS = 6;
+/** And the share of the answer's letters those leading letters must cover. */
+const NEAR_NAME_SHARE = 0.6;
+
+/**
+ * Whether text holds a word that starts the way the answer does for most of
+ * its length without being it: an old or sister name ("askcarfolks" in
+ * r/askcarguys's sidebar) or a near form ("frugality" for r/Frugal). Either
+ * all but gives the answer away. The answer itself is containsGiveaway's.
+ */
+function namesNearAnswer(text: string, entry: PoolEntry): boolean {
+  const names = [entry.name, ...entry.aliases].map(normalizeSubreddit);
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .some((word) =>
+      names.some((name) => {
+        // A word the name starts with, plural or not ("basketball" for
+        // BasketballTips, "weights" for weightroom), is the topic.
+        if (name.startsWith(word.replace(/s$/, ''))) return false;
+        let shared = 0;
+        while (shared < name.length && word[shared] === name[shared]) shared++;
+        return (
+          shared >= NEAR_NAME_MIN_CHARS &&
+          shared >= name.length * NEAR_NAME_SHARE
+        );
+      })
+    );
+}
+
 /**
  * Some communities require a tag naming them at the start of every title
  * ("ELI5:", "LPT:", "[TOMT]") or a heading in every body ("Why YSK:").
@@ -563,7 +594,13 @@ export function pickAbout(
   const prose = plainDescription(description, true);
   const plain =
     prose.length >= MIN_ABOUT_CHARS ? prose : plainDescription(description);
-  const text = maskGiveaways(clip(plain, MAX_ABOUT_CHARS), entry);
+  // A sentence naming something close to the answer is dropped rather than
+  // masked, since once the round ends a mask shows the answer's own name.
+  const kept = plain
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !namesNearAnswer(sentence, entry))
+    .join(' ');
+  const text = maskGiveaways(clip(kept, MAX_ABOUT_CHARS), entry);
   if (text.length < MIN_ABOUT_CHARS) return null;
   if (containsGiveaway(text, entry)) return null;
   return text;
@@ -618,7 +655,8 @@ export function jargonWords(
             !/^\d+$/.test(w) &&
             !COMMON_WORDS.has(w) &&
             !isCrude(w) &&
-            !containsGiveaway(w, entry)
+            !containsGiveaway(w, entry) &&
+            !namesNearAnswer(w, entry)
         )
     );
     for (const w of words) docs.set(w, (docs.get(w) ?? 0) + 1);
