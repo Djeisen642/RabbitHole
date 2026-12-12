@@ -2,7 +2,9 @@
  * Local mock mode: plays the whole game without Reddit. Serves the built
  * client from dist/client and mounts the same API handlers the app uses on
  * Devvit, wired to the made-up fixtures, an in-memory store and a fake
- * player. Run with `npm run dev:mock`.
+ * player. Run with `npm run dev:mock`, or `npm run dev:mock --
+ * --skip-tutorial` to play as someone who knows the game: rounds start
+ * with typing rather than options, also after a reset.
  *
  * Extra routes, for local play only:
  * - POST /mock/reset clears your round (and everything else) and re-picks.
@@ -22,10 +24,13 @@ import { MemoryStore } from '../core/store';
 import { createMockDeps } from '../core/mock/mock-deps';
 import { runPoolCheckBatch, startPoolCheck } from '../core/pool-check';
 import { runDailyPick } from '../core/puzzle-pick';
+import { saveLearner } from '../core/learner';
+import { RETURNING_LEARNER } from '../../shared/game/learning';
 import { createApi } from '../routes/api';
 
 const ROOT = 'dist/client';
 const port = Number(process.env.PORT ?? '5174');
+const skipTutorial = process.argv.includes('--skip-tutorial');
 
 if (!existsSync(`${ROOT}/game.html`)) {
   console.error('Build the client first: npm run build (dev:mock does this).');
@@ -42,6 +47,8 @@ async function seed(): Promise<void> {
   const picks = await runDailyPick(deps, puzzleDateAt(deps.now()));
   for (const p of picks)
     console.log(`mock puzzle ${p.date}: r/${p.answer ?? '?'}`);
+  const user = await deps.user();
+  if (skipTutorial && user) await saveLearner(deps, user, RETURNING_LEARNER);
 }
 
 const app = new Hono();

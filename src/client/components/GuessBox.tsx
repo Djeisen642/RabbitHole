@@ -26,10 +26,11 @@ export function GuessBox({
 }) {
   const [value, setValue] = useState('');
   // Suggestions, remembered with the query they answer.
-  const [found, setFound] = useState<{ query: string; names: string[] }>({
-    query: '',
-    names: [],
-  });
+  const [found, setFound] = useState<{
+    query: string;
+    names: string[];
+    hidden: number;
+  }>({ query: '', names: [], hidden: 0 });
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -37,17 +38,19 @@ export function GuessBox({
   // Word breaks are kept, so "mech key" can match MechanicalKeyboards.
   const query = searchQuery(value);
   const options = found.query === query ? found.names : [];
+  const hidden = found.query === query ? found.hidden : 0;
 
   useEffect(() => {
     if (normalizeSubreddit(query).length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       fetchSuggestions(query, controller.signal)
-        .then((names) => {
+        .then(({ names, total }) => {
           const seen = new Set(guessed.map(normalizeSubreddit));
           setFound({
             query,
             names: names.filter((n) => !seen.has(normalizeSubreddit(n))),
+            hidden: total - names.length,
           });
           setActive(-1);
         })
@@ -154,6 +157,17 @@ export function GuessBox({
                 r/{name}
               </li>
             ))}
+            {hidden > 0 ? (
+              <li
+                className="rh-suggest-more"
+                role="presentation"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                }}
+              >
+                {moreText(hidden, query)}
+              </li>
+            ) : null}
           </ul>
         ) : null}
       </div>
@@ -167,4 +181,11 @@ export function GuessBox({
       />
     </form>
   );
+}
+
+/** The note under a full list: how much is hidden, and what to do about it. */
+function moreText(hidden: number, query: string): string {
+  const subs =
+    hidden === 1 ? '1 more sub matches' : `${hidden} more subs match`;
+  return `${subs} "${query}". Keep typing, or add a second word.`;
 }

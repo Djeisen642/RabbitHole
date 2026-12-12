@@ -545,6 +545,16 @@ describe('GET /suggest', () => {
     const { body } = await get('/suggest?q=ca');
     expect(body.type === 'suggest' && body.names).toContain('castiron');
   });
+
+  it('counts every match, so the list can say how many are hidden', async () => {
+    const { get } = await setup();
+    const wide = (await get('/suggest?q=tv')).body;
+    if (wide.type !== 'suggest') throw new Error('not a suggest answer');
+    expect(wide.total).toBeGreaterThan(wide.names.length);
+    const narrow = (await get('/suggest?q=castiron')).body;
+    if (narrow.type !== 'suggest') throw new Error('not a suggest answer');
+    expect(narrow.total).toBe(narrow.names.length);
+  });
 });
 
 describe('GET /pool-check', () => {

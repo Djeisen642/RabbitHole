@@ -11,7 +11,7 @@ import {
   puzzleDateAt,
   puzzleNumber,
 } from '../../shared/game/day';
-import { suggest } from '../../shared/pool';
+import { suggestMatches } from '../../shared/pool';
 import type { Deps } from '../core/deps';
 import { readPoolCheck } from '../core/pool-check';
 import type { PoolCheckReport } from '../core/pool-check';
@@ -174,10 +174,8 @@ export function createApi(deps: Deps): Hono {
 
   api.get('/suggest', (c) => {
     const q = c.req.query('q') ?? '';
-    return c.json<SuggestResponse>({
-      type: 'suggest',
-      names: suggest(q.slice(0, 64)),
-    });
+    const { names, total } = suggestMatches(q.slice(0, 64));
+    return c.json<SuggestResponse>({ type: 'suggest', names, total });
   });
 
   // Moderators only: the latest "Check pool" results.

@@ -295,7 +295,8 @@ function spellingsFor(pool: readonly PoolEntry[]): Map<string, string[]> {
  */
 export function suggest(
   input: string,
-  pool: readonly PoolEntry[] = GUESSABLE
+  pool: readonly PoolEntry[] = GUESSABLE,
+  matched?: Set<string>
 ): string[] {
   const flat = normalizeSubreddit(input);
   if (flat.length < SUGGEST_MIN_CHARS) return [];
@@ -323,12 +324,15 @@ export function suggest(
   const words = searchQuery(input);
   const names: string[] = [];
   const add = (name: string): void => {
+    matched?.add(name);
     if (names.length < SUGGEST_LIMIT && !names.includes(name)) names.push(name);
   };
   // Each tier is searched only while the list has room: most input fills
-  // it early, and the later tiers (typos above all) cost the most.
+  // it early, and the later tiers (typos above all) cost the most. When
+  // counting matches, the cheap tiers run regardless.
+  let counting = matched !== undefined;
   const addTier = (search: () => SearchResult[]): void => {
-    if (names.length < SUGGEST_LIMIT)
+    if (counting || names.length < SUGGEST_LIMIT)
       for (const hit of search()) add(String(hit['name']));
   };
   for (const name of spellingsFor(pool).get(flat) ?? []) add(name);
@@ -340,6 +344,8 @@ export function suggest(
   addTier(() =>
     index.search(words, { ...byWords, fields: ['topics'], boost: {} })
   );
+  counting = false;
+
   padTopicHits(names, before, pool);
   // With no word long enough for a typo, this would repeat tier 2.
   if (words.split(' ').some((w) => w.length >= TYPO_MIN_CHARS))
@@ -362,6 +368,20 @@ function namesOf(pool: readonly PoolEntry[]): Set<string> {
     nameSets.set(pool, names);
   }
   return names;
+}
+
+/**
+ * suggest's names, plus how many pool names match in all, so the list can
+ * say how much is hidden. Every hit of tiers 1 to 4 counts; typo hits
+ * count only when they are shown, since that search costs the most.
+ */
+export function suggestMatches(
+  input: string,
+  pool: readonly PoolEntry[] = GUESSABLE
+): { names: string[]; total: number } {
+  const matched = new Set<string>();
+  const names = suggest(input, pool, matched);
+  return { names, total: Math.max(matched.size, names.length) };
 }
 
 /**
