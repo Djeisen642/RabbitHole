@@ -545,6 +545,14 @@ describe('GET /suggest', () => {
     const { body } = await get('/suggest?q=ca');
     expect(body.type === 'suggest' && body.names).toContain('castiron');
   });
+
+  it('says when the list is full, so typing more may find others', async () => {
+    const { get } = await setup();
+    const wide = (await get('/suggest?q=tv')).body;
+    expect(wide.type === 'suggest' && wide.more).toBe(true);
+    const narrow = (await get('/suggest?q=castiron')).body;
+    expect(narrow.type === 'suggest' && narrow.more).toBe(false);
+  });
 });
 
 describe('GET /pool-check', () => {

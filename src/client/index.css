@@ -539,9 +539,20 @@ body {
   overflow-wrap: anywhere;
 }
 .rh-suggest li[aria-selected='true'],
-.rh-suggest li:hover {
+.rh-suggest li[role='option']:hover {
   background: var(--paper-deep);
   color: var(--accent);
+}
+/* Stays in view at the foot of the list, next to the input, while the
+   names above it scroll. */
+.rh-suggest .rh-suggest-more {
+  position: sticky;
+  bottom: -4px;
+  min-height: 36px;
+  font-size: 14px;
+  color: var(--muted);
+  background: var(--card);
+  cursor: default;
 }
 .rh-hint {
   margin: 0;
