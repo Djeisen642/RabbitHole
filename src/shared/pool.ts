@@ -297,8 +297,21 @@ export function suggest(
   input: string,
   pool: readonly PoolEntry[] = GUESSABLE
 ): string[] {
+  return suggestMatches(input, pool).names;
+}
+
+/**
+ * suggest's names, plus how many pool names match in all: every hit of the
+ * cheap tiers (1 to 4) counts, so the list can say how much is hidden. The
+ * typo tier is still searched only while the list has room, so its hits
+ * count only when they are shown.
+ */
+export function suggestMatches(
+  input: string,
+  pool: readonly PoolEntry[] = GUESSABLE
+): { names: string[]; total: number } {
   const flat = normalizeSubreddit(input);
-  if (flat.length < SUGGEST_MIN_CHARS) return [];
+  if (flat.length < SUGGEST_MIN_CHARS) return { names: [], total: 0 };
   const index = indexFor(pool);
   const boostDocument = (
     _id: unknown,
@@ -322,14 +335,13 @@ export function suggest(
   };
   const words = searchQuery(input);
   const names: string[] = [];
+  const matched = new Set<string>();
   const add = (name: string): void => {
+    matched.add(name);
     if (names.length < SUGGEST_LIMIT && !names.includes(name)) names.push(name);
   };
-  // Each tier is searched only while the list has room: most input fills
-  // it early, and the later tiers (typos above all) cost the most.
   const addTier = (search: () => SearchResult[]): void => {
-    if (names.length < SUGGEST_LIMIT)
-      for (const hit of search()) add(String(hit['name']));
+    for (const hit of search()) add(String(hit['name']));
   };
   for (const name of spellingsFor(pool).get(flat) ?? []) add(name);
   addTier(() => index.search(flat, whole('start')));
@@ -341,15 +353,19 @@ export function suggest(
     index.search(words, { ...byWords, fields: ['topics'], boost: {} })
   );
   padTopicHits(names, before, pool);
-  // With no word long enough for a typo, this would repeat tier 2.
-  if (words.split(' ').some((w) => w.length >= TYPO_MIN_CHARS))
+  // With no word long enough for a typo, this would repeat tier 2. Typo
+  // searches cost the most, so they run only while the list has room.
+  if (
+    names.length < SUGGEST_LIMIT &&
+    words.split(' ').some((w) => w.length >= TYPO_MIN_CHARS)
+  )
     addTier(() =>
       index.search(words, {
         ...byWords,
         fuzzy: (term) => (term.length >= TYPO_MIN_CHARS ? 1 : false),
       })
     );
-  return names;
+  return { names, total: Math.max(matched.size, names.length) };
 }
 
 const nameSets = new WeakMap<readonly PoolEntry[], Set<string>>();

@@ -29,8 +29,8 @@ export function GuessBox({
   const [found, setFound] = useState<{
     query: string;
     names: string[];
-    more: boolean;
-  }>({ query: '', names: [], more: false });
+    hidden: number;
+  }>({ query: '', names: [], hidden: 0 });
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -38,19 +38,19 @@ export function GuessBox({
   // Word breaks are kept, so "mech key" can match MechanicalKeyboards.
   const query = searchQuery(value);
   const options = found.query === query ? found.names : [];
-  const more = found.query === query && found.more;
+  const hidden = found.query === query ? found.hidden : 0;
 
   useEffect(() => {
     if (normalizeSubreddit(query).length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       fetchSuggestions(query, controller.signal)
-        .then(({ names, more }) => {
+        .then(({ names, total }) => {
           const seen = new Set(guessed.map(normalizeSubreddit));
           setFound({
             query,
             names: names.filter((n) => !seen.has(normalizeSubreddit(n))),
-            more,
+            hidden: total - names.length,
           });
           setActive(-1);
         })
@@ -157,7 +157,7 @@ export function GuessBox({
                 r/{name}
               </li>
             ))}
-            {more ? (
+            {hidden > 0 ? (
               <li
                 className="rh-suggest-more"
                 role="presentation"
@@ -165,7 +165,7 @@ export function GuessBox({
                   e.preventDefault();
                 }}
               >
-                Type more to narrow these down
+                {moreText(hidden, query)}
               </li>
             ) : null}
           </ul>
@@ -181,4 +181,11 @@ export function GuessBox({
       />
     </form>
   );
+}
+
+/** The note under a full list: how much is hidden, and what to do about it. */
+function moreText(hidden: number, query: string): string {
+  const subs =
+    hidden === 1 ? '1 more sub matches' : `${hidden} more subs match`;
+  return `${subs} "${query}". Keep typing, or add a second word.`;
 }

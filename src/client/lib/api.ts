@@ -73,6 +73,6 @@ export async function fetchSuggestions(
   const res = await fetch(`/api/suggest?q=${encodeURIComponent(query)}`, {
     ...(signal ? { signal } : {}),
   });
-  const { names, more } = await read<SuggestResponse>(res);
-  return { names, more };
+  const { names, total } = await read<SuggestResponse>(res);
+  return { names, total };
 }

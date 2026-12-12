@@ -133,8 +133,8 @@ export type ChoicesRequest = {
 export type SuggestResponse = {
   type: 'suggest';
   names: string[];
-  /** The list is full, so typing more may turn up other names. */
-  more: boolean;
+  /** How many names match in all; more than names.length when some are hidden. */
+  total: number;
 };
 
 export type ErrorResponse = { type: 'error'; message: string };

@@ -546,12 +546,14 @@ describe('GET /suggest', () => {
     expect(body.type === 'suggest' && body.names).toContain('castiron');
   });
 
-  it('says when the list is full, so typing more may find others', async () => {
+  it('counts every match, so the list can say how many are hidden', async () => {
     const { get } = await setup();
     const wide = (await get('/suggest?q=tv')).body;
-    expect(wide.type === 'suggest' && wide.more).toBe(true);
+    if (wide.type !== 'suggest') throw new Error('not a suggest answer');
+    expect(wide.total).toBeGreaterThan(wide.names.length);
     const narrow = (await get('/suggest?q=castiron')).body;
-    expect(narrow.type === 'suggest' && narrow.more).toBe(false);
+    if (narrow.type !== 'suggest') throw new Error('not a suggest answer');
+    expect(narrow.total).toBe(narrow.names.length);
   });
 });
 
