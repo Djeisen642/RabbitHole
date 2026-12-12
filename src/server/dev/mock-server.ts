@@ -2,12 +2,12 @@
  * Local mock mode: plays the whole game without Reddit. Serves the built
  * client from dist/client and mounts the same API handlers the app uses on
  * Devvit, wired to the made-up fixtures, an in-memory store and a fake
- * player. Run with `npm run dev:mock`.
+ * player. Run with `npm run dev:mock`, or `npm run dev:mock --
+ * --skip-tutorial` to play as someone who knows the game: rounds start
+ * with typing rather than options, also after a reset.
  *
  * Extra routes, for local play only:
  * - POST /mock/reset clears your round (and everything else) and re-picks.
- * - POST /mock/skip-tutorial does the same, then makes you a player who
- *   knows the game, so the round starts with typing, not options.
  * - POST /mock/user?name=alice switches to another fake player.
  * - POST /mock/next-day moves the clock a day on and picks that day's
  *   puzzle, so a player can be taken through several rounds (the first
@@ -30,6 +30,7 @@ import { createApi } from '../routes/api';
 
 const ROOT = 'dist/client';
 const port = Number(process.env.PORT ?? '5174');
+const skipTutorial = process.argv.includes('--skip-tutorial');
 
 if (!existsSync(`${ROOT}/game.html`)) {
   console.error('Build the client first: npm run build (dev:mock does this).');
@@ -46,6 +47,8 @@ async function seed(): Promise<void> {
   const picks = await runDailyPick(deps, puzzleDateAt(deps.now()));
   for (const p of picks)
     console.log(`mock puzzle ${p.date}: r/${p.answer ?? '?'}`);
+  const user = await deps.user();
+  if (skipTutorial && user) await saveLearner(deps, user, RETURNING_LEARNER);
 }
 
 const app = new Hono();
@@ -53,13 +56,6 @@ app.route('/api', createApi(deps));
 app.post('/mock/reset', async (c) => {
   deps.store = new MemoryStore(() => deps.now());
   await seed();
-  return c.json({ ok: true });
-});
-app.post('/mock/skip-tutorial', async (c) => {
-  deps.store = new MemoryStore(() => deps.now());
-  await seed();
-  const user = await deps.user();
-  if (user) await saveLearner(deps, user, RETURNING_LEARNER);
   return c.json({ ok: true });
 });
 app.post('/mock/user', (c) => {
@@ -84,7 +80,6 @@ await seed();
 serve({ fetch: app.fetch, port, hostname: '127.0.0.1' }, (info) => {
   console.log(`r/abbit_hole mock mode: http://127.0.0.1:${info.port}/`);
   console.log(
-    'Splash: /splash.html  Game: /game.html  Reset: POST /mock/reset' +
-      '  Skip the tutorial: POST /mock/skip-tutorial'
+    'Splash: /splash.html  Game: /game.html  Reset: POST /mock/reset'
   );
 });
