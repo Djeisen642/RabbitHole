@@ -26,10 +26,11 @@ export function GuessBox({
 }) {
   const [value, setValue] = useState('');
   // Suggestions, remembered with the query they answer.
-  const [found, setFound] = useState<{ query: string; names: string[] }>({
-    query: '',
-    names: [],
-  });
+  const [found, setFound] = useState<{
+    query: string;
+    names: string[];
+    more: boolean;
+  }>({ query: '', names: [], more: false });
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -37,17 +38,19 @@ export function GuessBox({
   // Word breaks are kept, so "mech key" can match MechanicalKeyboards.
   const query = searchQuery(value);
   const options = found.query === query ? found.names : [];
+  const more = found.query === query && found.more;
 
   useEffect(() => {
     if (normalizeSubreddit(query).length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       fetchSuggestions(query, controller.signal)
-        .then((names) => {
+        .then(({ names, more }) => {
           const seen = new Set(guessed.map(normalizeSubreddit));
           setFound({
             query,
             names: names.filter((n) => !seen.has(normalizeSubreddit(n))),
+            more,
           });
           setActive(-1);
         })
@@ -154,6 +157,17 @@ export function GuessBox({
                 r/{name}
               </li>
             ))}
+            {more ? (
+              <li
+                className="rh-suggest-more"
+                role="presentation"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                }}
+              >
+                Type more to narrow these down
+              </li>
+            ) : null}
           </ul>
         ) : null}
       </div>

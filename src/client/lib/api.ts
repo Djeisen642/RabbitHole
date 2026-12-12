@@ -69,10 +69,10 @@ export async function sendChoices(
 export async function fetchSuggestions(
   query: string,
   signal?: AbortSignal
-): Promise<string[]> {
+): Promise<Omit<SuggestResponse, 'type'>> {
   const res = await fetch(`/api/suggest?q=${encodeURIComponent(query)}`, {
     ...(signal ? { signal } : {}),
   });
-  const body = await read<SuggestResponse>(res);
-  return body.names;
+  const { names, more } = await read<SuggestResponse>(res);
+  return { names, more };
 }

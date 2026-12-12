@@ -130,6 +130,11 @@ export type ChoicesRequest = {
   date: string;
 };
 
-export type SuggestResponse = { type: 'suggest'; names: string[] };
+export type SuggestResponse = {
+  type: 'suggest';
+  names: string[];
+  /** The list is full, so typing more may turn up other names. */
+  more: boolean;
+};
 
 export type ErrorResponse = { type: 'error'; message: string };

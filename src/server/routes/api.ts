@@ -11,7 +11,7 @@ import {
   puzzleDateAt,
   puzzleNumber,
 } from '../../shared/game/day';
-import { suggest } from '../../shared/pool';
+import { SUGGEST_LIMIT, suggest } from '../../shared/pool';
 import type { Deps } from '../core/deps';
 import { readPoolCheck } from '../core/pool-check';
 import type { PoolCheckReport } from '../core/pool-check';
@@ -174,9 +174,11 @@ export function createApi(deps: Deps): Hono {
 
   api.get('/suggest', (c) => {
     const q = c.req.query('q') ?? '';
+    const names = suggest(q.slice(0, 64));
     return c.json<SuggestResponse>({
       type: 'suggest',
-      names: suggest(q.slice(0, 64)),
+      names,
+      more: names.length >= SUGGEST_LIMIT,
     });
   });
 
