@@ -6,6 +6,8 @@
  *
  * Extra routes, for local play only:
  * - POST /mock/reset clears your round (and everything else) and re-picks.
+ * - POST /mock/skip-tutorial does the same, then makes you a player who
+ *   knows the game, so the round starts with typing, not options.
  * - POST /mock/user?name=alice switches to another fake player.
  * - POST /mock/next-day moves the clock a day on and picks that day's
  *   puzzle, so a player can be taken through several rounds (the first
@@ -22,6 +24,8 @@ import { MemoryStore } from '../core/store';
 import { createMockDeps } from '../core/mock/mock-deps';
 import { runPoolCheckBatch, startPoolCheck } from '../core/pool-check';
 import { runDailyPick } from '../core/puzzle-pick';
+import { saveLearner } from '../core/learner';
+import { RETURNING_LEARNER } from '../../shared/game/learning';
 import { createApi } from '../routes/api';
 
 const ROOT = 'dist/client';
@@ -51,6 +55,13 @@ app.post('/mock/reset', async (c) => {
   await seed();
   return c.json({ ok: true });
 });
+app.post('/mock/skip-tutorial', async (c) => {
+  deps.store = new MemoryStore(() => deps.now());
+  await seed();
+  const user = await deps.user();
+  if (user) await saveLearner(deps, user, RETURNING_LEARNER);
+  return c.json({ ok: true });
+});
 app.post('/mock/user', (c) => {
   const name = (c.req.query('name') ?? 'mock_player').replace(/[^\w-]/g, '');
   deps.setUser({ id: `t2_${name}`, username: name });
@@ -73,6 +84,7 @@ await seed();
 serve({ fetch: app.fetch, port, hostname: '127.0.0.1' }, (info) => {
   console.log(`r/abbit_hole mock mode: http://127.0.0.1:${info.port}/`);
   console.log(
-    'Splash: /splash.html  Game: /game.html  Reset: POST /mock/reset'
+    'Splash: /splash.html  Game: /game.html  Reset: POST /mock/reset' +
+      '  Skip the tutorial: POST /mock/skip-tutorial'
   );
 });
