@@ -93,4 +93,36 @@ describe('isCrude', () => {
     expect(isCrude('shiitake')).toBe(false);
     expect(isCrude('cumin')).toBe(false);
   });
+
+  it.each(['masturbated', 'semen', 'horny', 'orgasms', 'sexual', 'dicks'])(
+    'counts "%s", which the bleep leaves alone',
+    (word) => {
+      expect(isCrude(word)).toBe(true);
+      expect(bleep(word)).toBe(word);
+    }
+  );
+
+  it.each([
+    // health and relationships
+    'breastfeeding',
+    'pregnant',
+    'fertility',
+    'testosterone',
+    'prostate',
+    'intimacy',
+    'sexuality',
+    'bisexual',
+    // words that only look or stem like a sexual one
+    'analysis',
+    'cocktail',
+    'peacock',
+    'cumulative',
+    'rappelling',
+    'rapeseed',
+    'pennies',
+    'vibration',
+    'title',
+  ])('keeps "%s"', (word) => {
+    expect(isCrude(word)).toBe(false);
+  });
 });
