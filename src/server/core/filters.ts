@@ -8,6 +8,8 @@ import { isCrude } from './crude';
 import type { PoolEntry } from '../../shared/pool';
 import type { SourceComment, SourcePost, SubredditFacts } from './source';
 import { shortForms, spelledOut } from '../../shared/pool-meanings';
+import { decodeEntities } from './entities';
+import { plainText, TABLE } from './markdown';
 
 /** A community needs this many members to be a fair puzzle. */
 export const MIN_SUBSCRIBERS = 10_000;
@@ -464,72 +466,33 @@ export function pickTopPost(
 const MAX_ABOUT_CHARS = 240;
 const MIN_ABOUT_CHARS = 30;
 
-const NAMED_ENTITIES: Readonly<Record<string, string>> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: ' ',
-  raquo: '»',
-  laquo: '«',
-  rsaquo: '›',
-  lsaquo: '‹',
-  rsquo: '\u2019',
-  lsquo: '\u2018',
-  rdquo: '\u201d',
-  ldquo: '\u201c',
-  mdash: '\u2014',
-  ndash: '\u2013',
-  hellip: '\u2026',
-  middot: '·',
-  bull: '•',
-  copy: '©',
-  reg: '®',
-  trade: '™',
-  deg: '°',
-  times: '×',
-};
-
-/**
- * Turn HTML entities ("&raquo;", "&amp;", "&#x200B;") back into characters.
- * Reddit escapes some characters in post bodies, comments and sidebars, and
- * the game shows that text as plain text, so the codes would show as is.
- * One pass, so "&amp;lt;" becomes "&lt;", not "<". Unknown names are left.
- */
-export function decodeEntities(text: string): string {
-  return text.replace(
-    /&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z][a-z0-9]{1,8});/gi,
-    (match, code: string) => {
-      if (code.startsWith('#')) {
-        const hex = code[1] === 'x' || code[1] === 'X';
-        const n = Number.parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10);
-        return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : match;
-      }
-      return NAMED_ENTITIES[code.toLowerCase()] ?? match;
-    }
-  );
-}
-
 /** A markdown line that is only links and separators: a sidebar menu row. */
 const LINK_ONLY_LINE =
   /^\s{0,3}(?:#{1,6}|>|[-*+]|\d+[.)])?\s*(?:\[[^\]]*\]\([^)]*\)[\s»«›‹|•·,;:/\-–—]*)+$/gm;
 
 /**
- * Sidebar markdown reduced to plain sentences: no links, URLs or markup.
- * With `prose`, lines that are only links (a menu of other pages) are
- * dropped too, since their labels don't describe the community.
+ * A sidebar heading. Old Reddit, where sidebars are written, reads one with
+ * no space after the marks and drops closing marks ("##About##").
+ */
+const HEADING = /^([ \t]{0,3}(?:>[ \t]*)*)#{1,6}[ \t]*(.*?)[ \t]*#*[ \t]*$/gm;
+
+/**
+ * Sidebar markdown reduced to plain sentences on one line: no links, URLs or
+ * markup. Tables, lists and headings can only be told by their lines, so all
+ * markup goes before the lines are joined.
+ * With `prose`, tables and lines that are only links (a menu of other pages)
+ * are dropped too, since their labels don't describe the community.
  */
 export function plainDescription(markdown: string, prose = false): string {
   const decoded = decodeEntities(markdown);
-  return (prose ? decoded.replace(LINK_ONLY_LINE, ' ') : decoded)
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ') // images
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1') // [text](url) keeps the text
+  const kept = prose
+    ? decoded.replace(TABLE, '').replace(LINK_ONLY_LINE, '')
+    : decoded;
+  return plainText(kept.replace(HEADING, '$1$2'))
+    .replace(/^•\s*/gm, '')
     .replace(/\bhttps?:\/\/\S+/gi, ' ')
     .replace(/\bwww\.\S+/gi, ' ')
-    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, '') // headings, quotes, lists
-    .replace(/^\s*([-*_]\s*){3,}$/gm, ' ') // horizontal rules
-    .replace(/[*_~`]+/g, '')
+    .replace(/[*_~`]+/g, '') // emphasis left open, or closed on another line
     .replace(/\s+/g, ' ')
     .trim();
 }
