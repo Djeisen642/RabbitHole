@@ -15,7 +15,7 @@ import type { PuzzleDate } from '../../shared/game/day';
 import { normalizeSubreddit } from '../../shared/game/rules';
 import type { PostCard } from '../../shared/api';
 import type { Deps } from './deps';
-import { decodeEntities } from './filters';
+import { decodeEntities } from './entities';
 import { secondsToKeep } from './keep';
 import {
   asBoolean,

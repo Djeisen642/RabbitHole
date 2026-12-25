@@ -18,6 +18,7 @@ describe('plainText', () => {
     ['5\\*3 and \\_x\\_', '5*3 and _x_'],
     ['&nbsp;\n\nhi\u200b', 'hi'],
     ['|Rank|Name|\n|:--|--:|\n|1|Bob|', 'Rank · Name\n1 · Bob'],
+    ['Rank|Name\n:-:|:-:\n1|Bob\n\nafter', 'Rank · Name\n1 · Bob\n\nafter'],
     ['one<br>two', 'one\ntwo'],
     ['1. first\n2. second', '• first\n• second'],
     ['***both***', 'both'],
@@ -52,6 +53,7 @@ describe('plainText', () => {
       'x^2 + y^2 and 5 > 3',
       'unclosed **kwargs',
       'emoji 🐇 stays',
+      'this | that\nand more',
     ])
       expect(plainText(text)).toBe(text);
   });

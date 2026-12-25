@@ -11,7 +11,7 @@
  * with the sentence after them.
  */
 import removeMarkdown from 'remove-markdown';
-import { decodeEntities } from './filters';
+import { decodeEntities } from './entities';
 
 /** A reference-style link definition, like "[wp]: https://...". */
 const REF_DEFINITION =
@@ -27,6 +27,27 @@ const HIDDEN = /[\ue000-\ue0ff]/g;
 /** Zero-width characters Reddit users put on lines to space them out. */
 const ZERO_WIDTH = /\u200b|\u200c|\u200d|\u2060|\ufeff/g;
 
+/**
+ * A table: its header row, the rule under it (":-:|:-:") and its rows. The
+ * pipes at either edge are optional.
+ */
+export const TABLE =
+  /^[^|\n]*\|.*\r?\n(?=.*\|)[ \t|:]*-[ \t|:-]*(?:\r?\n[^|\n]*\|.*)*$/gm;
+
+/** A table's rows without its rule, each as "cell · cell". */
+const tableRows = (table: string): string =>
+  table
+    .split('\n')
+    .filter((_row, i) => i !== 1)
+    .map((row) =>
+      row
+        .split('|')
+        .map((cell) => cell.trim())
+        .filter((cell) => cell !== '')
+        .join(' · ')
+    )
+    .join('\n');
+
 export function plainText(markdown: string): string {
   const reddit = markdown
     .replace(/\r\n?/g, '\n')
@@ -37,16 +58,7 @@ export function plainText(markdown: string): string {
     .replace(/>!\s?([\s\S]*?)\s?!</g, '$1') // spoilers keep their text
     .replace(/^[ \t]{0,3}(?:>[ \t]?)+/gm, '') // quotes, nested ones too
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(
-      /^[ \t]*\|?(?:[ \t]*:?-{2,}:?[ \t]*\|)+[ \t]*(?::?-{2,}:?)?[ \t]*(?:\n|$)/gm,
-      ''
-    ) // table rules
-    .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_m, cells: string) =>
-      cells
-        .split('|')
-        .map((c) => c.trim())
-        .join(' · ')
-    ) // table rows
+    .replace(TABLE, tableRows)
     .replace(/^(.*\S.*)\n[ \t]*(?:=+|-+)[ \t]*$/gm, '$1') // setext headings
     .replace(/^([ \t]*)\d+\)[ \t]+/gm, '$11. ') // "1)" lists read as "1."
     .replace(/^([ \t]*[-*+][ \t]+)\[[ xX]\][ \t]+/gm, '$1') // task boxes

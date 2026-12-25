@@ -14,7 +14,6 @@ import {
   maskGiveaways,
   maskSpelledOut,
   unmask,
-  decodeEntities,
   pickAbout,
   plainDescription,
   pickTopComment,
@@ -523,20 +522,19 @@ describe('plainDescription', () => {
       'Welcome Bread lovers. See the wiki or Be nice Post crumb shots & more'
     );
   });
-});
 
-describe('decodeEntities', () => {
-  it('turns named and numeric codes back into characters', () => {
-    expect(decodeEntities('Post &raquo; Rules &amp; more &#39;hi&#39;')).toBe(
-      "Post » Rules & more 'hi'"
+  it('reads headings, quotes, lists and links the way old Reddit does', () => {
+    expect(
+      plainDescription(
+        '##Welcome, bakers!##\r\n&gt;#**About us**\r\n&gt;Crumb shots daily.\r\n\r\n' +
+          '1. Be nice\r\n2. No ads\r\n\r\n***\r\n\r\n' +
+          'Start with [the guide][1] or the [wiki](/r/x/wiki "Wiki").\r\n\r\n' +
+          '[1]: https://x.test/guide'
+      )
+    ).toBe(
+      'Welcome, bakers! About us Crumb shots daily. Be nice No ads ' +
+        'Start with the guide or the wiki.'
     );
-    expect(decodeEntities('a&#x200B;b &mdash; &nbsp;c')).toBe(
-      'a\u200Bb \u2014  c'
-    );
-  });
-
-  it('decodes once and leaves unknown names alone', () => {
-    expect(decodeEntities('&amp;lt; &notathing;')).toBe('&lt; &notathing;');
   });
 });
 
@@ -550,6 +548,31 @@ describe('pickAbout', () => {
         breadit
       )
     ).toBe('Bakers share loaves and crumb shots here.');
+  });
+
+  it.each([
+    [
+      'without edge pipes',
+      'Tools|Books\r\n:-:|:-:\r\n[Scales](/s)|[Rye](/b)\r\nPeels|Crust',
+    ],
+    ['with edge pipes', '|Tools|Books|\n|:-|:-|\n|[Scales](/s)|Rye, a primer|'],
+    ['with an empty header', ' | \n---|---\n[Scales](/s) | [Rye](/b)'],
+  ])('drops a table %s in favor of the prose around it', (_name, table) => {
+    expect(
+      pickAbout(
+        `#Baking\n\n${table}\n\nBakers share loaves | crumb shots here.`,
+        breadit
+      )
+    ).toBe('Baking Bakers share loaves | crumb shots here.');
+  });
+
+  it('falls back to the cells when the sidebar is only a table', () => {
+    expect(
+      pickAbout(
+        '|Rules|Details|\n|:-|:-|\n|Be kind|No mocking flat loaves|',
+        breadit
+      )
+    ).toBe('Rules · Details Be kind · No mocking flat loaves');
   });
 
   it('falls back to link labels when the sidebar is only links', () => {
