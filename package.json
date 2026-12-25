@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "words:everyday": "tsx src/server/dev/build-everyday-words.ts",
     "check": "npm run test:types && npm run lint && npm run format:check && npm run test",
     "prepare": "husky || true"
   },
@@ -37,7 +38,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remove-markdown": "0.8.2",
-    "sentiment": "5.0.2"
+    "sentiment": "5.0.2",
+    "stemmer": "2.0.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -55,6 +57,7 @@
     "husky": "9.1.7",
     "lint-staged": "17.6.2",
     "prettier": "3.10.1",
+    "subtlex-word-frequencies": "2.0.0",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
     "typescript": "6.0.3",

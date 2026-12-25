@@ -3,8 +3,10 @@
  * no Reddit or Redis calls, so every rule here is unit tested.
  */
 import Sentiment from 'sentiment';
+import { stemmer } from 'stemmer';
 import { normalizeSubreddit } from '../../shared/game/rules';
 import { isCrude } from './crude';
+import { EVERYDAY_WORDS } from './everyday-words-data';
 import type { PoolEntry } from '../../shared/pool';
 import type { SourceComment, SourcePost, SubredditFacts } from './source';
 import { shortForms, spelledOut } from '../../shared/pool-meanings';
@@ -569,7 +571,22 @@ export function pickAbout(
   return text;
 }
 
-/** Everyday words that never count as a community's jargon. */
+/** Shorter words than this are never jargon. */
+export const MIN_JARGON_CHARS = 4;
+/**
+ * A word that ordinary English uses less often than this, or that isn't in
+ * the list at all, counts as this common. Without a floor, a typo would
+ * outrank a word that several titles share.
+ */
+export const RARE_PER_MILLION = 20;
+
+const EVERYDAY_RATE: ReadonlyMap<string, number> = new Map(EVERYDAY_WORDS);
+
+/**
+ * Words that never count as a community's jargon: everyday ones, ones that
+ * fill titles in any sub ("advice", "xpost"), and contractions, whether split
+ * at the apostrophe ("didn") or typed without one ("didnt").
+ */
 export const COMMON_WORDS: ReadonlySet<string> = new Set(
   `about above after again against almost along already also although always
   among another anyone anything around away back because been before being
@@ -588,45 +605,89 @@ export const COMMON_WORDS: ReadonlySet<string> = new Set(
   wont work would year years yes yet you your first second finally anyone
   advice question help update made first time tried using does anybody
   everyone ever weird wife husband friend kids day days night morning
-  week weeks month months year years`
+  week weeks month months year years
+  actually comment comments crosspost pics posted posting posts reddit
+  redditor redditors repost subreddit subreddits thread upvote upvotes xpost
+  aint arent cant couldnt didnt doesnt dont hadnt hasnt havent heres isnt
+  shouldnt thats theres theyll theyre theyve wasnt werent whats wheres whos
+  wouldnt youd youll youre youve
+  aren hadn hasn haven shouldn wasn weren wouldn`
     .split(/\s+/)
     .filter((w) => w.length > 0)
 );
 
 /**
- * A few distinctive words from a community's recent titles: words that come
- * up in more than one title, aren't everyday words and don't name the sub
- * (alone or together with their neighbours).
- * Most frequent first, then longest.
+ * How strongly `seen` uses of a word stand out when ordinary English would
+ * have `expected` of them: the log-likelihood score linguists use to find a
+ * text's key words. It rewards both a word many titles share and one that is
+ * rare elsewhere, so neither "actually" twice nor a one-off typo ranks high.
+ */
+function keyness(seen: number, expected: number): number {
+  if (seen <= expected) return 0;
+  return seen * Math.log(seen / expected) - (seen - expected);
+}
+
+/**
+ * A few distinctive words from a community's recent titles: the ones it uses
+ * far more than ordinary English does, that aren't in COMMON_WORDS and don't
+ * name the sub (alone or together with their neighbours). Forms of one word
+ * ("brew", "brewing") count together and take one place, shown as the form
+ * most titles use.
  */
 export function jargonWords(
   titles: readonly string[],
   entry: PoolEntry,
   count = 8
 ): string[] {
+  let total = 0;
+  /** How many titles use each stem, and each of its forms. */
   const docs = new Map<string, number>();
+  const forms = new Map<string, Map<string, number>>();
   for (const title of titles) {
+    total += wordCount(title);
     // Mask first so a spaced name ("cast iron") doesn't become two words.
     const words = new Set(
       maskGiveaways(title, entry)
         .toLowerCase()
-        .replace(/['’]/g, '')
         .split(/[^a-z0-9]+/)
         .filter(
           (w) =>
-            w.length >= 4 &&
-            !/^\d+$/.test(w) &&
+            w.length >= MIN_JARGON_CHARS &&
+            // A number, alone or with its unit ("25lbs", "1990s").
+            !/^\d+[a-z]{0,3}$/.test(w) &&
             !COMMON_WORDS.has(w) &&
             !isCrude(w) &&
             !containsGiveaway(w, entry)
         )
     );
-    for (const w of words) docs.set(w, (docs.get(w) ?? 0) + 1);
+    for (const w of words) {
+      const uses = forms.get(stemmer(w)) ?? new Map<string, number>();
+      forms.set(stemmer(w), uses.set(w, (uses.get(w) ?? 0) + 1));
+    }
+    for (const stem of new Set([...words].map(stemmer)))
+      docs.set(stem, (docs.get(stem) ?? 0) + 1);
   }
-  const ranked = [...docs].sort(
-    ([a, na], [b, nb]) => nb - na || b.length - a.length || a.localeCompare(b)
-  );
-  const repeated = ranked.filter(([, n]) => n >= 2).map(([w]) => w);
-  const singles = ranked.filter(([, n]) => n < 2).map(([w]) => w);
-  return [...repeated, ...singles].slice(0, count);
+  const ranked = [...forms]
+    .map(([stem, uses]) => {
+      const [word = stem] = [...uses]
+        .sort(([a, na], [b, nb]) => nb - na || a.length - b.length)
+        .map(([form]) => form);
+      const rate = EVERYDAY_RATE.get(stem) ?? RARE_PER_MILLION;
+      const score = keyness(docs.get(stem) ?? 0, (total * rate) / 1e6);
+      return { stem, word, score };
+    })
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.word.length - a.word.length ||
+        a.word.localeCompare(b.word)
+    );
+  // The stemmer keeps "player" apart from "play", and "writer" from "write";
+  // only the better-ranked one shows.
+  const picked = new Map<string, string>();
+  for (const { stem, word } of ranked) {
+    const root = stem.replace(/er?$/, '');
+    if (!picked.has(root)) picked.set(root, word);
+  }
+  return [...picked.values()].slice(0, count);
 }

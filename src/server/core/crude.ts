@@ -1,12 +1,12 @@
 /**
- * Bleeps crude words and slurs in clue text ("f***"), and keeps them out of
- * the jargon cloud. Matching is done by the obscenity package, which sees
- * through leetspeak, look-alike characters and stretched letters ("sh1t",
- * "f@ck", "fuuuck"), with its English list cut down to strong swears and
- * slurs: mild words ("damn", "crap", "ass") and words with an everyday sense
- * ("dick", "cock", "sex", "cum") are left alone so cooking, birding and
- * literature clues aren't mangled. Spelled-out words ("f u c k", "s.h.i.t"),
- * which obscenity doesn't catch, get a pass of their own.
+ * Bleeps crude words and slurs in clue text ("f***"), and keeps them and
+ * sexual words out of the jargon cloud. Bleeping is done by the obscenity
+ * package, which sees through leetspeak, look-alike characters and stretched
+ * letters ("sh1t", "f@ck", "fuuuck"), with its English list cut down to
+ * strong swears and slurs: mild words ("damn", "crap", "ass") and words with
+ * an everyday sense ("dick", "cock", "sex", "cum") are left alone so cooking,
+ * birding and literature clues aren't mangled. Spelled-out words ("f u c k",
+ * "s.h.i.t"), which obscenity doesn't catch, get a pass of their own.
  */
 import {
   DataSet,
@@ -18,6 +18,7 @@ import {
   keepStartCensorStrategy,
   pattern,
 } from 'obscenity';
+import { stemmer } from 'stemmer';
 
 /** The words from obscenity's English list that the game bleeps. */
 const BLEEPED = new Set([
@@ -188,7 +189,35 @@ export function bleep(text: string): string {
   return censor.applyTo(spelled, matches(spelled));
 }
 
-/** Whether a single word is one the game bleeps. */
+/**
+ * Sexual words, kept out of the jargon cloud but left alone in posts and
+ * comments: shown big and on its own, one reads as the game's joke rather
+ * than something a stranger wrote. Every form counts ("masturbating"). Not
+ * obscenity's list, which misses "horny" and "masturbation" and, made to
+ * match inside words, takes "rappelling" and "cumin" too.
+ */
+const SEXUAL_STEMS: ReadonlySet<string> = new Set(
+  `anal anus blowjob boner boob cock condom creampie cum cumshot dick dildo
+  ejaculate erection erotic erotica fetish foreplay gangbang handjob hentai
+  horny incest intercourse jizz kinky libido masturbate milf orgasm orgy penis
+  porn porno pornographic pornography pussy rape rapist semen sext sexy slut
+  slutty sperm threesome tits titties vagina wank wanker whore`
+    .split(/\s+/)
+    .map(stemmer)
+);
+/** Ones whose stem is shared with a plain word ("sexuality", "vibration"). */
+const SEXUAL_WORDS: ReadonlySet<string> = new Set([
+  'sexual',
+  'sexually',
+  'vibrator',
+  'vibrators',
+]);
+
+/** Whether a word is too crude or sexual for the jargon cloud. */
 export function isCrude(word: string): boolean {
-  return bleep(word) !== word.replace(INVISIBLE, '');
+  return (
+    bleep(word) !== word.replace(INVISIBLE, '') ||
+    SEXUAL_WORDS.has(word) ||
+    SEXUAL_STEMS.has(stemmer(word))
+  );
 }

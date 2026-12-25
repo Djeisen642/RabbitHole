@@ -642,6 +642,48 @@ describe('jargonWords', () => {
     expect(words).not.toContain('iron');
     expect(words[0]).toBe('skillet');
   });
+
+  it('skips contractions, with or without the apostrophe', () => {
+    const words = jargonWords(
+      [
+        "What's wrong with my crumb? It doesn't open",
+        'Whats this crumb, it doesnt look right',
+        'I don’t trust a gummy crumb',
+        'Dont slice it warm',
+      ],
+      breadit
+    );
+    expect(words[0]).toBe('crumb');
+    expect(words.filter((w) => /^(what|does|don)/.test(w))).toEqual([]);
+  });
+
+  it('ranks a word the sub leans on above an ordinary one used as often', () => {
+    const words = jargonWords(
+      [
+        'Happy family, happy levain',
+        'My family fed the levain',
+        'Is this levain happy?',
+        'Family photo with an autolyse',
+      ],
+      breadit
+    );
+    // Three titles each for levain, family and happy; autolyse only one.
+    expect(words[0]).toBe('levain');
+    expect(words.indexOf('autolyse')).toBeGreaterThan(words.indexOf('family'));
+  });
+
+  it('gives the forms of one word a single place, as most titles spell it', () => {
+    const words = jargonWords(
+      [
+        'Scoring a boule',
+        'Is my scoring too deep?',
+        'She scored this one',
+        'Best scorer for a boule',
+      ],
+      breadit
+    );
+    expect(words.filter((w) => w.startsWith('scor'))).toEqual(['scoring']);
+  });
 });
 
 describe('pickTopPost', () => {
