@@ -9,6 +9,8 @@ describe('plainText', () => {
     ['> quoted\n> more', 'quoted\nmore'],
     ['# Heading\ntext', 'Heading\ntext'],
     ['- one\n* two', '• one\n• two'],
+    ['Tips:\n\n- one\n- two', 'Tips:\n\n• one\n• two'],
+    ['1. one\n\n2. two\n\n   * nested', '• one\n\n• two\n\n• nested'],
     ['see [the wiki](https://x.com/w)', 'see the wiki'],
     ['see [the wiki][wp]\n\n[wp]: https://x.com/w', 'see the wiki'],
     ['[wp]: [discord]: [lfs]: We write', 'We write'],
