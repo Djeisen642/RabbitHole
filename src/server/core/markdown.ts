@@ -61,13 +61,15 @@ export function plainText(markdown: string): string {
     useImgAltText: false,
   };
   // A second pass catches emphasis nested inside emphasis.
-  return decodeEntities(
-    removeMarkdown(removeMarkdown(reddit, options), options)
-  )
-    .replace(HIDDEN, (h) => ESCAPABLE.charAt(h.charCodeAt(0) - 0xe000))
-    .replace(ZERO_WIDTH, '')
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/^[ \t]+|[ \t]+$/gm, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return (
+    decodeEntities(removeMarkdown(removeMarkdown(reddit, options), options))
+      // The package puts a bullet ahead of the blank line above its item.
+      .replace(/^• ([^\S\n]*\n\s*)/gm, '$1• ')
+      .replace(HIDDEN, (h) => ESCAPABLE.charAt(h.charCodeAt(0) - 0xe000))
+      .replace(ZERO_WIDTH, '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/^[ \t]+|[ \t]+$/gm, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  );
 }
